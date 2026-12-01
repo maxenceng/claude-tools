@@ -133,6 +133,27 @@ class IdeaMapTest(unittest.TestCase):
         self.assertIn(f"[research/{q}.md](research/{q}.md)", self.map_md())
         self.assertNotIn(q, self.run_ok("frontier", self.dir))
 
+    def test_web_sourced_text_cannot_inject_markdown_or_html(self):
+        # Researchers copy titles and links from fetched pages into the map, and map.md
+        # is opened in previewers that render HTML and follow links.
+        self.run_ok("add", self.dir, stdin=[{
+            "kind": "finding", "parent": "n0",
+            "title": "ok\n\n## Injected heading <img src=x onerror=alert(1)>",
+            "sources": [
+                {"title": "click](javascript:alert(1)) [x", "url": "javascript:alert(1)"},
+                {"title": "Real", "url": "https://example.org/a_(b)"},
+            ],
+        }])
+        md = self.map_md().split("## Nodes")[1]
+        self.assertNotIn("<img", md)
+        self.assertNotIn("\n## Injected", md)
+        self.assertNotRegex(md, r"(?<!\\)\]\(javascript:")
+        self.assertIn("[Real](https://example.org/a_%28b%29)", md)
+
+    def test_a_report_outside_the_research_folder_is_not_linked(self):
+        self.run_ok("add", self.dir, stdin=[{"kind": "research", "title": "R", "parent": "n0", "report": "../../etc/passwd"}])
+        self.assertNotIn("](../../etc/passwd)", self.map_md())
+
 
 if __name__ == "__main__":
     unittest.main()

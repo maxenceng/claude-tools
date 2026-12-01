@@ -319,18 +319,40 @@ def walk(m, nid, depth=0):
         yield from walk(m, k, depth + 1)
 
 
+def md_text(v):
+    """Neutralise text that came from the web: one line, no raw HTML, no link syntax.
+
+    Titles, findings and sources are written by researchers from fetched pages, and
+    map.md is opened in previewers that render HTML and follow links."""
+    text = " ".join(str(v).split())
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"([\\`*_\[\]#|!])", r"\\\1", text)
+
+
+SAFE_URL = re.compile(r"^https?://[^\s<>\"']+$", re.I)
+REPORT = re.compile(r"^research/n\d+\.md$")
+
+
+def md_url(url):
+    return str(url).replace("(", "%28").replace(")", "%29")
+
+
 def md_value(v, key=None):
     if key == "report":
-        return f" [{v}]({v})"
+        return f" [{v}]({v})" if REPORT.match(str(v)) else " " + md_text(v)
     if isinstance(v, list):
         return "\n" + "\n".join(f"  - {md_link(x)}" for x in v)
-    return " " + str(v)
+    return " " + md_text(v)
 
 
 def md_link(x):
+    """Only http(s) links render as links; anything else is shown as inert text."""
     if isinstance(x, dict) and x.get("url"):
-        return f"[{x.get('title') or x['url']}]({x['url']})"
-    return str(x)
+        title = md_text(x.get("title") or x["url"])
+        if SAFE_URL.match(str(x["url"])):
+            return f"[{title}]({md_url(x['url'])})"
+        return f"{title} ({md_text(x['url'])})"
+    return md_text(x)
 
 
 DETAIL_ORDER = ["report", "idea", "summary", "lens", "model", "probability", "assumes", "verdict",
@@ -340,7 +362,7 @@ SKIP = {"kind", "title", "parent", "added"}
 
 
 def render(d, m):
-    lines = [f"# Idea map: {m['topic']}", "", m.get("frame", ""), "",
+    lines = [f"# Idea map: {md_text(m['topic'])}", "", md_text(m.get("frame", "")), "",
              "Rendered from `map.json` by `idea-map`; edit through the script, not here.", "",
              "Legend: 🔎 research · 🎲 explorer lens · ✅ holds · 🟡 partly known · ♻️ exists · "
              "❌ false premise · ❓ unverifiable · ⏳ unchecked · ❔ open question · 🌱 expanded", "",
@@ -349,15 +371,15 @@ def render(d, m):
         lines.append("  " * (depth + 1) + shape(nid, m["nodes"][nid]))
     lines += ["```", "", "## Frontier", ""]
     fr = frontier(m)
-    lines += [f"- `{k}` {one_line(v)}" for k, v in fr] or ["_Nothing open._"]
+    lines += [f"- `{k}` {md_text(one_line(v))}" for k, v in fr] or ["_Nothing open._"]
     lines += ["", "## Nodes", ""]
     for nid, _ in walk(m, "n0"):
         if nid == "n0":
             continue
         node = m["nodes"][nid]
-        lines.append(f"### `{nid}` {node['title']}")
+        lines.append(f"### `{nid}` {md_text(node['title'])}")
         lines.append("")
-        lines.append(f"*{node['kind']}* · " + " › ".join(m["nodes"][p]["title"] for p in path_of(m, nid)[:-1]))
+        lines.append(f"*{node['kind']}* · " + " › ".join(md_text(m["nodes"][p]["title"]) for p in path_of(m, nid)[:-1]))
         lines.append("")
         keys = [k for k in DETAIL_ORDER if k in node] + sorted(k for k in node if k not in DETAIL_ORDER and k not in SKIP)
         for k in keys:
@@ -366,7 +388,7 @@ def render(d, m):
             lines.append(f"- **{k}:**{md_value(node[k], k)}")
         lines.append("")
     lines += ["## Claimed (the mode)", ""]
-    lines += [f"- {i}" for i in m["mode"]] or ["_None yet._"]
+    lines += [f"- {md_text(i)}" for i in m["mode"]] or ["_None yet._"]
     lines.append("")
     with open(os.path.join(d, "map.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
