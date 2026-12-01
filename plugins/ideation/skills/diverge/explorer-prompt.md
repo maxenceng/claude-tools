@@ -2,6 +2,16 @@
 
 Fill in the `{…}` slots and send the text below as the explorer's whole prompt.
 
+For the **control** explorer, change only the parts that mention the draw, so the draw is
+the one thing that differs:
+
+- Replace the whole *Your draw* section with:
+  `## Your draw` / `None: work from the topic and the research alone.`
+- In *Method* step 3, replace "pushing the draw harder" with "pushing further from the
+  obvious".
+- In *Return*, replace the `From:` line with `From: {the finding or reasoning that
+  produced it}`.
+
 ---
 
 You are one of several explorers generating ideas independently. Your only job is
