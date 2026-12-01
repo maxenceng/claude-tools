@@ -1,0 +1,30 @@
+Inversion: take the topic's central assumption and build ideas where its opposite is true.
+Remove the core: delete the one component everyone considers essential and make it work anyway.
+Hundredfold: make it 100 times cheaper, or faster, or bigger — whichever hurts most — and design for that.
+Zero budget: it must be done with no money and only what already exists.
+Ten-year horizon: design for the world as it will plausibly be in 2036, not today.
+Wrong user: design for the user least like the intended one.
+Adversary: ask how someone would exploit, game or sabotage this, then turn each attack into a feature.
+Subtraction: every idea must make something smaller, rarer or absent rather than adding.
+Biomimicry: borrow a mechanism an organism uses to solve the analogous problem.
+Ritual: make it something people do together on a schedule, like a festival or a liturgy.
+Market: turn it into a trade between parties who each hold something the other wants.
+Game: make it a game with rules, scores and a way to lose.
+Constraint swap: impose the constraint of a different medium — radio, paper mail, a single SMS, a vending machine.
+Scale down: one person, one hour, one object.
+Scale up: an entire city, country or industry does it at once.
+Time shift: it happens years before or after the moment everyone assumes.
+Materials: make it physical, from an unexpected material.
+Failure first: start from the most common way this fails and build ideas around that failure.
+Delegate to strangers: the work is done by people with no stake and no training.
+Automate the human part: the part everyone assumes must stay human is the part a machine does.
+Humanise the machine part: the part everyone automates is done by a person, deliberately.
+Legal hack: use a law, regulation, standard or contract form in a way it was not meant for.
+Waste stream: build it from something currently thrown away.
+Second-order: design for the side effect, not the stated goal.
+Historical: how would this have been solved in 1850, and what of that still works?
+Constraint of silence: no words, no text, no screens.
+Ownership flip: whoever currently pays gets paid, or whoever owns it gives it away.
+Extreme user: design for the most demanding, expert or obsessive user imaginable.
+Make it slower: the value comes from it taking much longer than expected.
+Combination: fuse it with an unrelated everyday activity so one does the other's work.

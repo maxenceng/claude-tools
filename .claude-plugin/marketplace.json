@@ -17,6 +17,12 @@
       "source": "./plugins/memory-sync",
       "description": "Mirror ~/.claude/projects/*/memory into a self-hosted Qdrant collection for cross-project semantic search",
       "category": "workflow"
+    },
+    {
+      "name": "ideation",
+      "source": "./plugins/ideation",
+      "description": "Divergent idea generation with parallel randomised explorers and a fact-checking pass",
+      "category": "productivity"
     }
   ]
 }

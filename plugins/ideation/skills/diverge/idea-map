@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""Keep a /diverge idea map: map.json is the source of truth, map.md is rendered from it.
+
+Every change to a map goes through this script, and every change re-renders map.md, so
+the Mermaid view can never drift from the data. Rich input arrives as JSON on stdin so
+long text needs no shell quoting.
+
+  idea-map init DIR            stdin {"topic", "frame"}            create a map
+  idea-map add DIR             stdin [node, ...]                   add nodes, print {ref: id}
+  idea-map update DIR ID       stdin {field: value, ...}           merge fields into a node
+  idea-map mode DIR            stdin ["obvious idea", ...]         claim mode ideas
+  idea-map show DIR [ID]       summary, or one node with its path and children
+  idea-map frontier DIR        open ideas and open questions, best first
+  idea-map list [ROOT]         maps under ROOT (default ./ideas)
+  idea-map render DIR          re-render map.md
+
+A node in `add` is {"kind", "title", "parent", ...fields}. `parent` is an existing id or
+the "ref" of a node earlier in the same batch, so a whole branch is added in one call.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+
+KINDS = {"research", "finding", "lens", "idea", "question"}
+STATUSES = {"open", "expanded", "dead", "parked", "resolved"}
+VERDICTS = {"holds", "partly-known", "exists", "false-premise", "unverifiable"}
+CLOSING_VERDICTS = {"exists", "false-premise"}
+OPEN_BY_DEFAULT = {"idea", "question"}
+
+VERDICT_ICON = {
+    None: "⏳",
+    "holds": "✅",
+    "partly-known": "🟡",
+    "exists": "♻️",
+    "false-premise": "❌",
+    "unverifiable": "❓",
+}
+
+
+class MapError(Exception):
+    pass
+
+
+def die(msg):
+    print(f"idea-map: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def read_stdin_json():
+    raw = sys.stdin.read()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise MapError(f"stdin is not valid JSON: {e}")
+
+
+def map_path(d):
+    return os.path.join(d, "map.json")
+
+
+def load(d):
+    p = map_path(d)
+    if not os.path.isfile(p):
+        raise MapError(f"no map at {p}")
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(d, m):
+    m["updated"] = now()
+    tmp = map_path(d) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(m, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, map_path(d))
+    render(d, m)
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def next_id(m):
+    m["next"] = m.get("next", 1)
+    nid = f"n{m['next']}"
+    m["next"] += 1
+    return nid
+
+
+def validate_fields(node):
+    if "status" in node and node["status"] not in STATUSES:
+        raise MapError(f"status '{node['status']}' is not one of {sorted(STATUSES)}")
+    if node.get("verdict") is not None and node.get("kind") != "idea":
+        raise MapError(f"only ideas take a verdict; a {node.get('kind')} is resolved with status and answer")
+    if node.get("verdict") is not None and node["verdict"] not in VERDICTS:
+        raise MapError(f"verdict '{node['verdict']}' is not one of {sorted(VERDICTS)}")
+    if node.get("verdict") in CLOSING_VERDICTS and node.get("status") in (None, "open"):
+        # An idea that already exists or rests on a false fact stays on the map, as a dead end.
+        node["status"] = "dead"
+
+
+# --- commands --------------------------------------------------------------------------
+
+def cmd_init(d):
+    data = read_stdin_json()
+    if not isinstance(data, dict) or not data.get("topic"):
+        raise MapError("init needs {\"topic\": ..., \"frame\": ...} on stdin")
+    if os.path.exists(map_path(d)):
+        raise MapError(f"{map_path(d)} already exists; expand it instead of re-charting")
+    os.makedirs(d, exist_ok=True)
+    m = {
+        "topic": data["topic"],
+        "frame": data.get("frame", ""),
+        "created": now(),
+        "mode": [],
+        "next": 1,
+        "nodes": {"n0": {"kind": "root", "title": data["topic"], "parent": None}},
+    }
+    save(d, m)
+    print(d)
+
+
+def cmd_add(d):
+    m = load(d)
+    batch = read_stdin_json()
+    if isinstance(batch, dict):
+        batch = [batch]
+    if not isinstance(batch, list):
+        raise MapError("add needs a JSON node or list of nodes on stdin")
+    refs = {}
+    staged = {}
+    for raw in batch:
+        node = dict(raw)
+        ref = node.pop("ref", None)
+        kind = node.get("kind")
+        if kind not in KINDS:
+            raise MapError(f"kind '{kind}' is not one of {sorted(KINDS)}")
+        if not node.get("title"):
+            raise MapError("every node needs a title")
+        parent = node.get("parent")
+        parent = refs.get(parent, parent)
+        if parent not in m["nodes"] and parent not in staged:
+            raise MapError(f"parent '{node.get('parent')}' is neither an existing id nor an earlier ref")
+        node["parent"] = parent
+        if kind in OPEN_BY_DEFAULT:
+            node.setdefault("status", "open")
+        validate_fields(node)
+        node.setdefault("added", now())
+        nid = next_id(m)
+        staged[nid] = node
+        if ref is not None:
+            if ref in refs:
+                raise MapError(f"ref '{ref}' used twice in one batch")
+            refs[ref] = nid
+    # Nothing is written unless the whole batch is valid.
+    m["nodes"].update(staged)
+    save(d, m)
+    print(json.dumps(refs or list(staged), ensure_ascii=False))
+
+
+def cmd_update(d, nid):
+    m = load(d)
+    if nid not in m["nodes"]:
+        raise MapError(f"no node {nid}")
+    patch = read_stdin_json()
+    if not isinstance(patch, dict):
+        raise MapError("update needs a JSON object on stdin")
+    for key in ("kind", "parent"):
+        if key in patch:
+            raise MapError(f"'{key}' cannot change; add a new node instead")
+    node = dict(m["nodes"][nid])
+    node.update(patch)
+    validate_fields(node)
+    m["nodes"][nid] = node
+    save(d, m)
+    print(nid)
+
+
+def cmd_mode(d):
+    m = load(d)
+    items = read_stdin_json()
+    if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+        raise MapError("mode needs a JSON list of strings on stdin")
+    seen = {i.strip().lower() for i in m["mode"]}
+    for item in items:
+        if item.strip().lower() not in seen:
+            m["mode"].append(item.strip())
+            seen.add(item.strip().lower())
+    save(d, m)
+    print(len(m["mode"]))
+
+
+def children(m, nid):
+    return [k for k, v in m["nodes"].items() if v.get("parent") == nid]
+
+
+def path_of(m, nid):
+    out = []
+    while nid is not None:
+        out.append(nid)
+        nid = m["nodes"][nid].get("parent")
+    return list(reversed(out))
+
+
+def frontier(m):
+    def score(item):
+        nid, node = item
+        return (node["kind"] != "idea", -(node.get("novelty") or 0), int(nid[1:]))
+    open_nodes = [
+        (k, v) for k, v in m["nodes"].items()
+        if v["kind"] in OPEN_BY_DEFAULT and v.get("status") == "open"
+    ]
+    return sorted(open_nodes, key=score)
+
+
+def one_line(node):
+    bits = [VERDICT_ICON.get(node.get("verdict")) if node["kind"] == "idea" else "❔", node["title"]]
+    if node.get("novelty"):
+        bits.append(f"(novelty {node['novelty']})")
+    return " ".join(bits)
+
+
+def cmd_show(d, nid=None):
+    m = load(d)
+    if nid is None:
+        kinds = {}
+        for v in m["nodes"].values():
+            kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
+        print(f"topic: {m['topic']}")
+        print(f"frame: {m['frame']}")
+        print("nodes: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
+        print(f"mode: {len(m['mode'])} claimed")
+        print("frontier:")
+        for k, v in frontier(m):
+            print(f"  {k} {one_line(v)}")
+        return
+    if nid not in m["nodes"]:
+        raise MapError(f"no node {nid}")
+    print("path: " + " › ".join(f"{p} {m['nodes'][p]['title']}" for p in path_of(m, nid)))
+    print(json.dumps(m["nodes"][nid], indent=2, ensure_ascii=False))
+    kids = children(m, nid)
+    if kids:
+        print("children:")
+        for k in kids:
+            print(f"  {k} [{m['nodes'][k]['kind']}] {m['nodes'][k]['title']}")
+
+
+def cmd_frontier(d):
+    m = load(d)
+    for k, v in frontier(m):
+        print(f"{k}\t{v['kind']}\t{one_line(v)}")
+
+
+def cmd_list(root):
+    if not os.path.isdir(root):
+        print(f"no maps under {root}")
+        return
+    found = False
+    for name in sorted(os.listdir(root)):
+        d = os.path.join(root, name)
+        if os.path.isfile(map_path(d)):
+            m = load(d)
+            print(f"{d}\t{len(m['nodes'])} nodes\t{len(frontier(m))} on the frontier\t{m['topic']}")
+            found = True
+    if not found:
+        print(f"no maps under {root}")
+
+
+# --- rendering -------------------------------------------------------------------------
+
+def label(text, limit=48):
+    """Mermaid mindmap labels break on brackets, quotes and newlines."""
+    text = re.sub(r"[\[\](){}<>\"`]", "", str(text))
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def shape(nid, node):
+    kind = node["kind"]
+    t = label(node["title"])
+    if kind == "root":
+        return f"{nid}(({t}))"
+    if kind == "research":
+        return f"{nid}[🔎 {t}]"
+    if kind == "finding":
+        return f"{nid}({t})"
+    if kind == "lens":
+        return f"{nid}{{{{🎲 {t}}}}}"
+    if kind == "question":
+        icon = "✔️" if node.get("status") == "resolved" else "❔"
+        return f"{nid})"+f"{icon} {nid} {t}"+"("
+    icon = VERDICT_ICON.get(node.get("verdict"), "⏳")
+    grown = " 🌱" if node.get("status") == "expanded" else ""
+    return f"{nid}[{icon} {nid} {t}{grown}]"
+
+
+def walk(m, nid, depth=0):
+    yield nid, depth
+    for k in sorted(children(m, nid), key=lambda x: int(x[1:])):
+        yield from walk(m, k, depth + 1)
+
+
+def md_value(v):
+    if isinstance(v, list):
+        return "\n" + "\n".join(f"  - {md_link(x)}" for x in v)
+    return " " + str(v)
+
+
+def md_link(x):
+    if isinstance(x, dict) and x.get("url"):
+        return f"[{x.get('title') or x['url']}]({x['url']})"
+    return str(x)
+
+
+DETAIL_ORDER = ["idea", "summary", "lens", "model", "probability", "assumes", "verdict",
+                "novelty", "viability", "evidence", "answer", "sources", "also_from",
+                "status", "round"]
+SKIP = {"kind", "title", "parent", "added"}
+
+
+def render(d, m):
+    lines = [f"# Idea map: {m['topic']}", "", m.get("frame", ""), "",
+             "Rendered from `map.json` by `idea-map`; edit through the script, not here.", "",
+             "Legend: 🔎 research · 🎲 explorer lens · ✅ holds · 🟡 partly known · ♻️ exists · "
+             "❌ false premise · ❓ unverifiable · ⏳ unchecked · ❔ open question · 🌱 expanded", "",
+             "## Map", "", "```mermaid", "mindmap"]
+    for nid, depth in walk(m, "n0"):
+        lines.append("  " * (depth + 1) + shape(nid, m["nodes"][nid]))
+    lines += ["```", "", "## Frontier", ""]
+    fr = frontier(m)
+    lines += [f"- `{k}` {one_line(v)}" for k, v in fr] or ["_Nothing open._"]
+    lines += ["", "## Nodes", ""]
+    for nid, _ in walk(m, "n0"):
+        if nid == "n0":
+            continue
+        node = m["nodes"][nid]
+        lines.append(f"### `{nid}` {node['title']}")
+        lines.append("")
+        lines.append(f"*{node['kind']}* · " + " › ".join(m["nodes"][p]["title"] for p in path_of(m, nid)[:-1]))
+        lines.append("")
+        keys = [k for k in DETAIL_ORDER if k in node] + sorted(k for k in node if k not in DETAIL_ORDER and k not in SKIP)
+        for k in keys:
+            if node[k] in (None, "", []):
+                continue
+            lines.append(f"- **{k}:**{md_value(node[k])}")
+        lines.append("")
+    lines += ["## Claimed (the mode)", ""]
+    lines += [f"- {i}" for i in m["mode"]] or ["_None yet._"]
+    lines.append("")
+    with open(os.path.join(d, "map.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
+def cmd_render(d):
+    render(d, load(d))
+    print(os.path.join(d, "map.md"))
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd, args = argv[1], argv[2:]
+    try:
+        if cmd == "list":
+            cmd_list(args[0] if args else "ideas")
+        elif cmd in ("init", "add", "mode", "frontier", "render") and len(args) == 1:
+            {"init": cmd_init, "add": cmd_add, "mode": cmd_mode,
+             "frontier": cmd_frontier, "render": cmd_render}[cmd](args[0])
+        elif cmd == "update" and len(args) == 2:
+            cmd_update(*args)
+        elif cmd == "show" and len(args) in (1, 2):
+            cmd_show(*args)
+        else:
+            die(f"bad usage: {' '.join(argv[1:])} (see --help)")
+    except MapError as e:
+        die(str(e))
+
+
+if __name__ == "__main__":
+    main(sys.argv)
