@@ -1,0 +1,8 @@
+{
+  "name": "ideation",
+  "description": "Divergent idea generation: parallel explorer subagents pushed off the model's obvious answers by random lenses, then a normal-conditions fact-checker",
+  "version": "1.0.0",
+  "author": {
+    "name": "maxenceng"
+  }
+}

@@ -1,0 +1,60 @@
+Inversion: take the topic's central assumption and build ideas where its opposite is true.
+Remove the core: delete the one component everyone considers essential and make it work anyway.
+Hundredfold: make it 100 times cheaper, or faster, or bigger — whichever hurts most — and design for that.
+Zero budget: it must be done with no money and only what already exists.
+Ten-year horizon: design for the world as it will plausibly be in 2036, not today.
+Wrong user: design for the user least like the intended one.
+Adversary: ask how someone would exploit, game or sabotage this, then turn each attack into a feature.
+Subtraction: every idea must make something smaller, rarer or absent rather than adding.
+Biomimicry: borrow a mechanism an organism uses to solve the analogous problem.
+Ritual: make it something people do together on a schedule, like a festival or a liturgy.
+Market: turn it into a trade between parties who each hold something the other wants.
+Game: make it a game with rules, scores and a way to lose.
+Constraint swap: impose the constraint of a different medium — radio, paper mail, a single SMS, a vending machine.
+Scale down: one person, one hour, one object.
+Scale up: an entire city, country or industry does it at once.
+Time shift: it happens years before or after the moment everyone assumes.
+Materials: make it physical, from an unexpected material.
+Failure first: start from the most common way this fails and build ideas around that failure.
+Delegate to strangers: the work is done by people with no stake and no training.
+Automate the human part: the part everyone assumes must stay human is the part a machine does.
+Humanise the machine part: the part everyone automates is done by a person, deliberately.
+Legal hack: use a law, regulation, standard or contract form in a way it was not meant for.
+Waste stream: build it from something currently thrown away.
+Second-order: design for the side effect, not the stated goal.
+Historical: how would this have been solved in 1850, and what of that still works?
+Constraint of silence: no words, no text, no screens.
+Ownership flip: whoever currently pays gets paid, or whoever owns it gives it away.
+Extreme user: design for the most demanding, expert or obsessive user imaginable.
+Make it slower: the value comes from it taking much longer than expected.
+Combination: fuse it with an unrelated everyday activity so one does the other's work.
+Segmentation: break it into many tiny independent pieces that each work alone.
+Merge: fold it into a single thing that already exists and is used every day.
+Nested: put it inside something else, or put something else inside it.
+Prior action: do the work in advance, before anyone knows it is needed.
+Cushion in advance: assume it will fail and prepare the fallback as the main product.
+Feedback loop: make the result visibly change the next attempt, immediately.
+Intermediary: put a third party, object or step between the two sides.
+Self-service: the thing serves, repairs or maintains itself.
+Copy cheaply: replace the expensive original with many cheap, disposable copies.
+Change the state: make it liquid, gas, frozen, seasonal, or only existing at night.
+Asymmetry: make one side deliberately different from the other.
+Periodic action: it happens in bursts or pulses instead of continuously.
+Turn harm into benefit: use the most harmful factor in the situation on purpose.
+Rent, don't own: nobody owns it; everyone borrows it for minutes at a time.
+Swap senses: make it heard instead of seen, smelt instead of read, felt instead of heard.
+Children design it: what would an eight-year-old build, taken completely seriously?
+Retirees run it: it is designed and operated by people over seventy.
+Location flip: move it to the place it would least be expected: underground, at sea, in a hospital, in a prison.
+Single rule: the whole idea must be expressible as one rule everyone follows.
+Reverse the flow: what flows from A to B now flows from B to A.
+Anonymous: nobody knows who did it, and that is the point.
+Public by default: everything that is now private happens in full view.
+Insurance: someone bets on it failing and pays out when it does.
+Tournament: competitors race to solve it, with a prize for the winner.
+Subscription to absence: people pay for it not to happen.
+Ritual object: a physical token carries the whole meaning.
+Crowd memory: the knowledge lives in many heads instead of one system.
+Decay on purpose: it is designed to expire, fade or rot, and that is a feature.
+Borrow the infrastructure: it runs entirely on a network built for something else.
+Opposite emotion: design it to feel the opposite of how it feels now.
