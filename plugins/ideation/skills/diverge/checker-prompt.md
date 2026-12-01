@@ -17,16 +17,25 @@ unproven or untried passes as long as what it rests on is true.
 
 {"The topic itself." | the idea they grew from, with its path from the root}
 
+## What research already settled
+
+Facts you can rely on without re-checking, each with its source. Where one bears on an
+idea's assumption, use it and cite it:
+
+{findings and answered questions on the start's path, one per line with the source; for
+an answered question, the question then its answer}
+
 ## The ideas
 
-{merged list, each with its id and its Idea / Assumes lines}
+{this batch only, each with its id and its Idea / Assumes lines}
 
 ## For every idea
 
 1. **Assumptions.** Verify each line under *Assumes*, and any factual claim inside the
    idea itself. Use web search for anything you are not certain of; cite the source.
-2. **Prior art.** Search for the idea itself under two or three different phrasings. If
-   it already exists as a product, paper, project or common practice, link it.
+2. **Prior art.** Search for the idea itself under at least two different phrasings, more
+   when the first ones turn up something near. If it already exists as a product, paper,
+   project or common practice, link it. Count every search you ran for the idea.
 3. **Viability.** One line: what would have to be true for it to work, and the single
    biggest obstacle.
 
@@ -34,7 +43,8 @@ unproven or untried passes as long as what it rests on is true.
 
 Give each idea exactly one:
 
-- **holds** — its assumptions are true and you found no close prior art.
+- **holds** — its assumptions are true and at least two prior-art searches found nothing
+  close. With fewer than two, the verdict is **unverifiable**: say which search is missing.
 - **partly-known** — true, with prior art covering some of it; say which part is new.
 - **exists** — prior art covers it; link it.
 - **false-premise** — an assumption it depends on is false; quote the assumption and the
@@ -52,6 +62,7 @@ Verdict: {one of the five}
 Evidence: {what you checked, with links}
 Viability: {one line}
 Novelty: {1–5, where 5 means nothing close exists}
+Searches: {how many searches you ran for this idea}
 Sources: {each link you relied on, one per line as [title](url)}
 Open question: {optional — a sharp question this idea raises that you could not settle}
 ```

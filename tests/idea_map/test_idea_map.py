@@ -214,6 +214,38 @@ class IdeaMapTest(unittest.TestCase):
         self.assertIn("pooled over 2 maps", out)
         self.assertIn("no control explorer on this map", out)
 
+    def test_fog_lists_only_questions_due_a_researcher_oldest_first(self):
+        refs = self.add_branch()
+        dead = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "dead", "kind": "idea", "title": "Gone", "parent": refs["lens"]}]))["dead"]
+        self.run_ok("update", self.dir, dead, stdin={"verdict": "exists"})
+        q = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "old", "kind": "question", "title": "Oldest", "parent": "n0"},
+            {"ref": "new", "kind": "question", "title": "Newer", "parent": refs["idea"]},
+            {"ref": "done", "kind": "question", "title": "Researched", "parent": "n0"},
+            {"ref": "parked", "kind": "question", "title": "Raised by a researcher", "parent": "n0", "status": "parked"},
+            {"ref": "orphaned", "kind": "question", "title": "About a dead idea", "parent": dead},
+        ]))
+        self.run_ok("update", self.dir, q["done"], stdin={"report": f"research/{q['done']}.md", "status": "open"})
+        due = [line.split("\t")[0] for line in self.run_ok("fog", self.dir).splitlines()]
+        self.assertEqual(due, [q["old"], q["new"]])
+        self.assertEqual(self.run_ok("fog", self.dir, "1").split("\t")[0], q["old"])
+        self.assertNotEqual(self.run_cmd("fog", self.dir, "lots").returncode, 0)
+
+    def test_parked_questions_render_apart_from_the_frontier(self):
+        q = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "p", "kind": "question", "title": "Later maybe", "parent": "n0", "status": "parked"}]))["p"]
+        self.assertNotIn(q, self.run_ok("frontier", self.dir))
+        frontier = self.map_md().split("## Frontier")[1].split("## Nodes")[0]
+        self.assertIn("Parked questions", frontier)
+        self.assertIn(f"`{q}` Later maybe", frontier)
+
+    def test_searches_is_a_count(self):
+        idea = self.add_branch()["idea"]
+        self.run_ok("update", self.dir, idea, stdin={"verdict": "holds", "searches": 3})
+        for bad in (-1, "two", True):
+            self.assertNotEqual(self.run_cmd("update", self.dir, idea, stdin={"searches": bad}).returncode, 0, bad)
+
     def test_a_report_outside_the_research_folder_is_not_linked(self):
         self.run_ok("add", self.dir, stdin=[{"kind": "research", "title": "R", "parent": "n0", "report": "../../etc/passwd"}])
         self.assertNotIn("](../../etc/passwd)", self.map_md())

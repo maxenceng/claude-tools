@@ -11,6 +11,7 @@ long text needs no shell quoting.
   idea-map mode DIR            stdin ["obvious idea", ...]         claim mode ideas
   idea-map show DIR [ID]       summary, or one node with its path and children
   idea-map frontier DIR        open ideas and open questions, best first
+  idea-map fog DIR [N]         up to N (default 6) questions due a researcher, oldest first
   idea-map list [ROOT]         maps under ROOT (default ./ideas)
   idea-map render DIR          re-render map.md
   idea-map stats DIR [DIR...]  control vs drawn explorers, per map and pooled
@@ -25,6 +26,10 @@ An idea's `also_from` lists lens ids (or refs from the same batch) the same way.
 A lens node marked `"control": true` is the explorer that got no draw. After the merge,
 each lens records `"dropped": {"claimed": n, "duplicate": n}`, and `stats` compares the
 control with the drawn explorers.
+
+A question is due a researcher when it is open, has no report yet, and does not hang off a
+dead idea. Questions that background researchers raise arrive `parked`: they stay on the
+map but never join the fog on their own, so research cannot feed itself.
 """
 import contextlib
 import datetime
@@ -117,6 +122,9 @@ def validate_fields(node):
         raise MapError("control is true or false")
     if node.get("kind") != "lens" and ("control" in node or "dropped" in node):
         raise MapError("only a lens takes control or dropped")
+    if "searches" in node and (not isinstance(node["searches"], int) or isinstance(node["searches"], bool)
+                               or node["searches"] < 0):
+        raise MapError("searches is a count of 0 or more")
     if "dropped" in node:
         dropped = node["dropped"]
         if (not isinstance(dropped, dict) or set(dropped) - {"claimed", "duplicate"}
@@ -257,6 +265,27 @@ def frontier(m):
     return sorted(open_nodes, key=score)
 
 
+def due(m):
+    """Questions a researcher should take next: open, unresearched, not under a dead idea."""
+    out = []
+    for k, v in m["nodes"].items():
+        if v["kind"] != "question" or v.get("status") != "open" or v.get("report"):
+            continue
+        parent = m["nodes"].get(v.get("parent")) or {}
+        if parent.get("kind") == "idea" and parent.get("status") == "dead":
+            continue
+        out.append(k)
+    return sorted(out, key=lambda x: int(x[1:]))
+
+
+def cmd_fog(d, limit="6"):
+    if not str(limit).isdigit():
+        raise MapError("fog takes a count, e.g. idea-map fog DIR 3")
+    m = load(d)
+    for k in due(m)[: int(limit)]:
+        print(f"{k}\t{m['nodes'][k]['title']}")
+
+
 def one_line(node):
     bits = [VERDICT_ICON.get(node.get("verdict")) if node["kind"] == "idea" else "❔", node["title"]]
     if node.get("novelty"):
@@ -382,7 +411,7 @@ def md_link(x):
 
 
 DETAIL_ORDER = ["report", "idea", "summary", "lens", "control", "model", "dropped", "probability", "assumes", "verdict",
-                "novelty", "viability", "evidence", "answer", "sources", "also_from",
+                "novelty", "viability", "searches", "evidence", "answer", "sources", "also_from",
                 "status", "round"]
 SKIP = {"kind", "title", "parent", "added"}
 
@@ -398,6 +427,10 @@ def render(d, m):
     lines += ["```", "", "## Frontier", ""]
     fr = frontier(m)
     lines += [f"- `{k}` {md_text(one_line(v))}" for k, v in fr] or ["_Nothing open._"]
+    parked = [(k, v) for k, v in m["nodes"].items() if v["kind"] == "question" and v.get("status") == "parked"]
+    if parked:
+        lines += ["", "Parked questions, researched only when named:", ""]
+        lines += [f"- `{k}` {md_text(v['title'])}" for k, v in sorted(parked, key=lambda kv: int(kv[0][1:]))]
     lines += ["", "## Nodes", ""]
     for nid, _ in walk(m, "n0"):
         if nid == "n0":
@@ -540,6 +573,8 @@ def main(argv):
                 cmd_update(*args)
         elif cmd == "show" and len(args) in (1, 2):
             cmd_show(*args)
+        elif cmd == "fog" and len(args) in (1, 2):
+            cmd_fog(*args)
         elif cmd == "stats" and args:
             cmd_stats(args)
         else:

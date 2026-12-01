@@ -38,8 +38,10 @@ Everything lands on a **map**: a mind map of where ideas went from the starting 
 what each branch found, and which branches died and why. A map is resumable, like a
 wayfinder map: its **frontier** is the open ideas and open questions. Open questions are
 **fog**, and like wayfinder's research tickets they are cleared by background
-researchers fired the moment they appear, without waiting for a session; ideas wait for a
-human to pick which branch to grow.
+researchers, without waiting for a session; ideas wait for a human to pick which branch
+to grow. The fog is bounded: at most six researchers per run, and the questions
+researchers raise themselves arrive **parked**, researched only when someone names them,
+so research never sets off more research on its own.
 
 ## The map
 
@@ -61,7 +63,7 @@ Node kinds, each a child of the node that produced it:
 | `finding` | a fact it established | `sources` |
 | `question` | **fog**: a sharp question nothing has settled yet | `status`, later `answer`, `summary`, `report`, `sources` |
 | `lens` | one explorer's draw; the control's has `control: true` and no draw | `lens`, `domains`, `words`, `model`, `round`, then `dropped` |
-| `idea` | an idea, under the lens that produced it | `idea`, `probability`, `assumes`, `also_from`, then `verdict`, `novelty`, `viability`, `evidence`, `sources` |
+| `idea` | an idea, under the lens that produced it | `idea`, `probability`, `assumes`, `also_from`, then `verdict`, `novelty`, `viability`, `searches`, `evidence`, `sources` |
 
 `dropped` is `{"claimed": n, "duplicate": n}`: what the merge removed from that explorer's
 return. `also_from` lists the ids of the other lens nodes whose explorers reached the same
@@ -70,7 +72,8 @@ idea.
 An idea's verdict is one of `holds`, `partly-known`, `unverifiable`, `exists`,
 `false-premise`; the last two close it as a dead end automatically, and it stays on the
 map so the next session sees the branch was walked. Status is `open` (frontier),
-`expanded`, `dead`, `parked`, or for a question `resolved`.
+`expanded`, `dead`, `parked`, or for a question `resolved`. A parked question stays on the
+map, listed under the frontier, but no researcher takes it until it is named.
 
 `sources` is a list of `{"title", "url"}`. Every fact recorded on the map carries one.
 
@@ -79,8 +82,9 @@ map so the next session sees the branch was walked. Status is `open` (frontier),
 Choose by `$ARGUMENTS`:
 
 - **Empty** → `idea-map list`, show the result with each map's frontier, and stop.
-- **An existing map folder** followed by `fog` → *Clear the fog* over every open
-  question on the map, then report which researchers are running, and stop.
+- **An existing map folder** followed by `fog` → *Clear the fog* with a budget of six,
+  over every question due a researcher, then report which researchers are running, and
+  stop.
 - **An existing map folder**, optionally followed by a node id → *Expand*.
 - **Anything else** is a topic → *Chart*.
 
@@ -120,15 +124,21 @@ the explorers need its findings. Record its return: `update` the research node w
 Done when every finding has a source, every existing solution is claimed, and
 `research/<id>.md` exists.
 
-### 4. Explore
+### 4. Clear the landscape fog
+
+Follow *Clear the fog* below with a budget of three, over the questions step 3 added.
+They run in the background while the explorers work, and the checker waits for them.
+
+### 5. Explore
 
 Follow *Explore a node* below with `n0` as the node, round 1.
 
-### 5. Clear the fog
+### 6. Clear the fog
 
-Follow *Clear the fog* below over the questions this run added.
+Follow *Clear the fog* below over the questions the check added, with what is left of
+the run's budget of six.
 
-### 6. Report
+### 7. Report
 
 Present to the user, from the map:
 
@@ -156,12 +166,15 @@ exception, as research tickets are in wayfinder.
    else the top of `idea-map frontier`. Show the user its path from the root.
 2. **A question** → one question researcher as in *Clear the fog*, run in the foreground
    since it is the whole job. Report its answer, then stop.
+   A parked question can be named this way; that is how it leaves the parking.
 3. **An idea** → *Sample the mode* with this idea as the start. Then research it, as in
    *Chart* step 3 but with a `research` node under
    the idea and the idea as target: what it would take, what is near it, what is unsolved
-   around it. Then *Explore a node* with this idea, round = its lens's round + 1, `update`
-   the idea to `status: expanded`, *Clear the fog* over the questions this run added, and
-   report as in *Chart* step 6.
+   around it. *Clear the fog* over that research's questions with a budget of three, as in
+   *Chart* step 4. Then *Explore a node* with this idea, round = its lens's round + 1, `update`
+   the idea to `status: expanded`, *Clear the fog* over the questions the check added with
+   what is left of the run's budget of six, and
+   report as in *Chart* step 7.
 
 Done when the node's status has moved and `map.md` shows the new branch.
 
@@ -237,27 +250,41 @@ Done when every returned idea is on the map or named in the report with its drop
 
 ### Check
 
-Spawn one checker: general-purpose subagent type, no model override, the prompt in
-[`checker-prompt.md`](checker-prompt.md) filled in with the frame, the start and the new
-ideas with their ids. It gets no lens, domain or word: it is the normal-conditions pass.
-`update` each idea with its verdict, novelty, viability, evidence and sources, and add
-each open question it raises as a `question` child of its idea.
+First wait for the background researchers this run fired before exploring. Their answers
+are exactly what the checker needs, and a verdict given without them goes stale the moment
+they land. Each records its own answer; one that failed to record is handled as in *Clear
+the fog*.
+
+Then split the new ideas into batches of at most eight, in id order, and spawn one checker
+per batch, all in a single message: general-purpose subagent type, no model override, the
+prompt in [`checker-prompt.md`](checker-prompt.md) filled in with the frame, the start,
+what research settled (every finding and every answered question on the start's path, with
+sources) and the batch with its ids. A small batch is what lets each idea get its two
+prior-art searches; one checker facing thirty ideas runs out of budget and its "holds"
+starts to mean "nothing found quickly". Checkers get no lens, domain or word: they are the
+normal-conditions pass. A checker that fails is respawned once for its batch.
+
+`update` each idea with its verdict, novelty, viability, searches, evidence and sources.
+Add each open question a checker raises as a `question` child of its idea: `open` if the
+idea survived, `parked` if its verdict closed it, since a question about a dead idea blocks
+nothing.
 
 Done when every new idea has a verdict on the map.
 
 ## Clear the fog
 
-Shared by *Chart*, *Expand* and `fog`. The questions are the open `question` nodes in
-scope: the ones this run added, or for `fog` every open question on the map that has no
-`report` yet.
-
-Take at most six, oldest first; the rest stay in the fog for a later `fog`. Spawn one
+Shared by *Chart*, *Expand* and `fog`. The questions in scope are the ones the calling
+step names, or for `fog` the whole map. A question is due a researcher when it is open,
+has no `report` yet, and does not hang off a dead idea; `idea-map fog <dir> <budget>` lists
+the ones due, oldest first. Take the ones in scope from that list, up to the budget the
+calling step gives; the rest stay in the fog for a later `fog`. A run never spends more
+than six researchers across all its fog steps. Spawn one
 research subagent per question, all in a single message and **in the background**:
 general-purpose type, no model override, [`research-prompt.md`](research-prompt.md) with
 the question as target and its *Record it yourself* section kept, filled in with the
 absolute path of `idea-map` and of the map folder. Each records its own findings, new
 questions and answer on the map through the locked script, so nothing waits on them and
-the session may end before they do.
+the session may end before they do. The questions they raise arrive parked.
 
 Done when every researcher is spawned. When one later returns while the session is still
 open, check its question on the map: if it carries no `report`, the researcher failed to
