@@ -28,3 +28,33 @@ Ownership flip: whoever currently pays gets paid, or whoever owns it gives it aw
 Extreme user: design for the most demanding, expert or obsessive user imaginable.
 Make it slower: the value comes from it taking much longer than expected.
 Combination: fuse it with an unrelated everyday activity so one does the other's work.
+Segmentation: break it into many tiny independent pieces that each work alone.
+Merge: fold it into a single thing that already exists and is used every day.
+Nested: put it inside something else, or put something else inside it.
+Prior action: do the work in advance, before anyone knows it is needed.
+Cushion in advance: assume it will fail and prepare the fallback as the main product.
+Feedback loop: make the result visibly change the next attempt, immediately.
+Intermediary: put a third party, object or step between the two sides.
+Self-service: the thing serves, repairs or maintains itself.
+Copy cheaply: replace the expensive original with many cheap, disposable copies.
+Change the state: make it liquid, gas, frozen, seasonal, or only existing at night.
+Asymmetry: make one side deliberately different from the other.
+Periodic action: it happens in bursts or pulses instead of continuously.
+Turn harm into benefit: use the most harmful factor in the situation on purpose.
+Rent, don't own: nobody owns it; everyone borrows it for minutes at a time.
+Swap senses: make it heard instead of seen, smelt instead of read, felt instead of heard.
+Children design it: what would an eight-year-old build, taken completely seriously?
+Retirees run it: it is designed and operated by people over seventy.
+Location flip: move it to the place it would least be expected: underground, at sea, in a hospital, in a prison.
+Single rule: the whole idea must be expressible as one rule everyone follows.
+Reverse the flow: what flows from A to B now flows from B to A.
+Anonymous: nobody knows who did it, and that is the point.
+Public by default: everything that is now private happens in full view.
+Insurance: someone bets on it failing and pays out when it does.
+Tournament: competitors race to solve it, with a prize for the winner.
+Subscription to absence: people pay for it not to happen.
+Ritual object: a physical token carries the whole meaning.
+Crowd memory: the knowledge lives in many heads instead of one system.
+Decay on purpose: it is designed to expire, fade or rot, and that is a feature.
+Borrow the infrastructure: it runs entirely on a network built for something else.
+Opposite emotion: design it to feel the opposite of how it feels now.

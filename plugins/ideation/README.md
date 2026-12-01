@@ -27,6 +27,50 @@ The skill is user-invoked only, so Claude never starts a run on its own.
 
 ---
 
+## ELI5: like you're 5
+
+Imagine asking a friend: *"Give me ideas for a birthday party."*
+
+They say: pizza, balloons, cake. Ask again tomorrow: pizza, balloons, cake. Ask their
+brother: pizza, balloons, cake. 🍕🎈🎂
+
+The AI is like that friend. It always says the **most normal answers first**, because
+those are the ones it saw most while learning. `/diverge` plays a game to get past that:
+
+1. **📝 Write down the boring answers first.** "Pizza, balloons, cake." Now we know what
+   doesn't count as new.
+2. **🔎 A helper looks things up.** What parties already exist? What problems do people
+   still have with them?
+3. **🎩 Everyone draws random cards from a hat.** One friend draws *"pirates"* and
+   *"upside down"*, another draws *"bees"* and *"make it slower"*. They **must** use their
+   cards, even when it feels silly. Silly cards take them places they'd never go alone.
+4. **🙈 Friends work in separate rooms.** If they could hear each other, they'd copy each
+   other. Apart, they go different ways.
+5. **🙅 "Only weird ones, please."** Each friend throws away any idea most people would
+   say, and keeps only the unusual ones.
+6. **🧐 A grown-up checks the ideas.** One calm person with a computer asks of each idea:
+   is it true? Does it already exist? Could it work? Weird is fine. *False* is not.
+7. **🗺️ Everything goes on a treasure map.** The topic is in the middle, and branches show
+   which cards led to which ideas: great ✅, already exists ♻️, wrong ❌. Open questions ❔
+   go to helpers who look them up on their own, even after you leave.
+8. **🌱 Come back later** and say "grow *that* branch". The game runs again from that idea.
+
+**In one line:** the AI is good at checking ideas but bad at surprising itself, so random
+cards, separate rooms and "no boring answers" make the surprises, and a careful checker
+keeps only the good ones.
+
+**Why "diverge"?** Creativity research splits thinking in two. *Divergent* thinking
+spreads out to find many different ideas. *Convergent* thinking narrows down to the one
+that is true and works. The AI is weakest at spreading out, so the skill is named after
+that. The checker at the end is the narrowing-down part.
+
+**What is `shuf`?** A standard command-line tool that shuffles lines randomly: the hat in
+step 3. `shuf -n 3 words.txt` draws 3 random lines from the file. The AI can't pick
+randomly (ask it for "a random topic" and it picks the same few every time), so the cards
+come from `shuf`, which the AI can't bias.
+
+---
+
 ## Contents
 
 1. [How a run works](#1-how-a-run-works)
@@ -215,12 +259,12 @@ $$H(X) \;=\; H(X \mid L) \;+\; I(X;L), \qquad I(X;L) \;\le\; H(L).$$
 
 | Draw | Choices | Entropy |
 |---|---|---|
-| lens | 30 | log₂ 30 = 4.9 bits |
-| 2 domains | C(80, 2) = 3,160 | 11.6 bits |
-| 3 words | C(182, 3) = 988,260 | 19.9 bits |
-| **per explorer** | | **≈ 36.4 bits** |
+| lens | 60 | log₂ 60 = 5.9 bits |
+| 2 domains | C(199, 2) = 19,701 | 14.3 bits |
+| 3 words | C(479, 3) = 18,202,479 | 24.1 bits |
+| **per explorer** | | **≈ 44.3 bits** |
 
-A uniform external draw of about 36 bits gives the lever a large ceiling. How much of it
+A uniform external draw of about 44 bits gives the lever a large ceiling. How much of it
 becomes $I(X;L)$ depends on how strictly explorers follow the draw. The design pushes that
 up, but no formula fixes it. Zhang et al. make a related point: different prompts collapse
 to different modes [3]. Varying the prompt changes which mode you land in. A random
@@ -349,13 +393,30 @@ skills/diverge/
                         questions; records its own result when run in the background
   explorer-prompt.md    explorer: the draw, tail sampling, the idea format
   checker-prompt.md     checker: assumptions, prior art, viability, verdict
-  lenses.txt            30 lenses       ┐
-  domains.txt           80 domains      ├ drawn with shuf
-  words.txt             182 seed words  ┘
+  lenses.txt            60 lenses       ┐
+  domains.txt           199 domains     ├ drawn with shuf
+  words.txt             479 seed words  ┘
 ```
 
-The draw is only as diverse as these lists, so extend them freely. A longer list raises
-the entropy ceiling in §4.1. `tests/idea_map/` covers the script's refusals, rendering and concurrent writers,
+### Extending the lists
+
+The draw is only as diverse as these lists, so extend them freely: one entry per line,
+appended to the file. A longer list raises the entropy ceiling in §4.1, but each doubling
+adds only about 1 bit for lenses, 2 for domains and 3 for words. **Variety matters more
+than count.** The lists were written by a model, so they carry its own habits. Entries
+from your own life, work and reading break those habits better than more of the same.
+
+- **Lenses** are instructions that force a different way of solving: invert something,
+  remove something, move it, change who does it. Keep each one actionable in one sentence.
+- **Domains** are fields with their own *mechanisms*, not just their own vocabulary. "Bee
+  dances" works because bees have a real method for sharing where food is.
+- **Words** are concrete nouns and vivid verbs. Abstract words ("innovation", "synergy")
+  give the explorer nothing to grab.
+
+A duplicate line counts twice in the draw, so check after editing:
+`sort lenses.txt | uniq -d`.
+
+`tests/idea_map/` covers the script's refusals, rendering and concurrent writers,
 and `scripts/verify-plugin.sh` runs them.
 
 ## 8. References
