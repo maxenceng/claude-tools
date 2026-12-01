@@ -11,12 +11,19 @@ from as a mind map you can keep expanding.
 | Command | Does |
 |---|---|
 | `/diverge <topic> [explorers=N]` | Charts a new map in `ideas/<slug>/` |
-| `/diverge ideas/<slug> [node] [explorers=N]` | Expands one frontier node: an idea, or an open question |
+| `/diverge ideas/<slug> <node> [explorers=N]` | Expands one node: grows an idea, or answers an open question |
+| `/diverge ideas/<slug> fog` | Sends background researchers to every unanswered question |
 | `/diverge` | Lists the maps here with their frontiers |
 
-`N` is 5 by default (range 3–10). A chart run starts N + 2 subagents: one researcher, N
-explorers and one checker. Expanding an idea costs the same. Expanding a question starts
-one researcher. The skill is user-invoked only, so Claude never starts a run on its own.
+`N` is 5 by default (range 3–10). Cost per run:
+
+| Run | Subagents |
+|---|---|
+| Chart, or expand an idea | 1 researcher + N explorers + 1 checker, then up to 6 background researchers |
+| Expand a question | 1 researcher |
+| `fog` | Up to 6 background researchers |
+
+The skill is user-invoked only, so Claude never starts a run on its own.
 
 ---
 
@@ -35,31 +42,80 @@ one researcher. The skill is user-invoked only, so Claude never starts a run on 
 
 ## 1. How a run works
 
+A chart run is one straight line. Each step finishes before the next starts:
+
 ```mermaid
 flowchart TD
-    A[Frame the topic] --> B[Claim the mode:<br/>12–15 obvious ideas,<br/>written before any research]
-    B --> C[Landscape research<br/>normal conditions, web]
-    C -->|existing solutions| M[(Claimed list)]
-    B --> M
-    C -->|facts + open problems| D
-    D[shuf draws lens, 2 domains,<br/>3 words per explorer] --> E1[Explorer 1 · opus]
-    D --> E2[Explorer 2 · sonnet]
-    D --> E3[Explorer 3 · haiku]
-    D --> En[Explorer N · …]
-    E1 & E2 & E3 & En -->|tail only: p < 10%| F[Merge: dedupe,<br/>drop anything claimed]
-    M --> F
-    F --> G[Checker<br/>normal conditions, web:<br/>assumptions, prior art, viability]
-    G --> H[(map.json → map.md)]
-    H -->|frontier| X[Later session:<br/>/diverge map node]
-    X --> C
+    A["1 · Frame the topic"]
+    B["2 · Claim the mode<br/>12–15 obvious ideas, written before any research"]
+    C["3 · Research the landscape<br/>facts, existing solutions, open questions"]
+    D["4 · Draw<br/>shuf picks a lens, 2 domains, 3 words per explorer"]
+    E["5 · Explore<br/>N blind explorers in parallel, tail ideas only"]
+    F["6 · Merge<br/>dedupe, drop anything claimed"]
+    G["7 · Check<br/>assumptions, prior art, viability"]
+    H["8 · Clear the fog<br/>background researchers answer open questions"]
+    I["9 · Report"]
+    A --> B --> C --> D --> E --> F --> G --> H --> I
 ```
 
-The run has two phases, kept apart on purpose:
+What each step reads and writes:
 
-- **Variation**: explorers with no tools, a random draw each, blind to one another, keeping
-  only ideas they estimate a typical assistant would rarely suggest.
-- **Selection**: a researcher before them and a checker after them. Both have web access,
+| Step | Who | Uses | Adds to the map |
+|---|---|---|---|
+| 2 · Claim | you (the session) | its own prior only | the claimed list |
+| 3 · Research | 1 researcher, web | the frame | 🔎 research node, findings, ❔ questions, `research/<id>.md`; existing solutions join the claimed list |
+| 4–5 · Explore | N explorers, no tools, models rotating opus/sonnet/haiku | the frame, research findings, their own draw | 🎲 one lens node each |
+| 6 · Merge | you | explorer ideas, the claimed list | idea nodes under their lens |
+| 7 · Check | 1 checker, web | the ideas and their assumptions | a verdict on each idea, ❔ questions |
+| 8 · Fog | up to 6 researchers, web, **background** | one open question each | findings, an answer and a report under each question |
+
+Explorers never see the claimed list: it is applied at merge time (see §4.5).
+
+**Later sessions** start from the map, not from scratch:
+
+```mermaid
+flowchart TD
+    subgraph S1["/diverge ideas/slug n5 · grow an idea"]
+        direction TB
+        P1["Research the idea"] --> P2["Draw + explore from it"] --> P3["Merge + check"] --> P4["Clear the fog"]
+    end
+    subgraph S2["/diverge ideas/slug n3 · answer a question"]
+        direction TB
+        Q1["Research the question"] --> Q2["Record the answer"]
+    end
+    subgraph S3["/diverge ideas/slug fog · clear all open questions"]
+        direction TB
+        R1["Up to 6 background researchers"] --> R2["Each records its own answer"]
+    end
+```
+
+Two phases, kept apart on purpose:
+
+- **Variation**: explorers with no tools, each with a random draw, blind to one another,
+  keeping only ideas they estimate a typical assistant would rarely suggest.
+- **Selection**: researchers before them, the checker after them. All have web access,
   no lens, and the default model. This is the "normal conditions" pass.
+
+### Background research, as in wayfinder
+
+Wayfinder fires its research tickets as parallel background agents when it charts the
+map, and they are the one exception to its one-ticket-per-session rule. `/diverge`
+handles open questions the same way:
+
+- Every question a run adds gets a researcher as soon as the run ends, up to six. Any
+  beyond six wait for `/diverge ideas/<slug> fog`.
+- Each researcher writes its full report to `research/<question id>.md` and records its
+  findings, new questions and answer on the map itself. You can close the session; the
+  map fills in as they finish.
+- Several researchers write to the same map at once. `idea-map` takes a file lock
+  (`.map.lock`) around every write, so none of their results are lost.
+- Researchers don't spawn more researchers. A question they raise stays in the fog until
+  the next run or `fog`, which keeps the cost bounded.
+
+This mirrors what wayfinder gets from the research skill in `mattpocock-skills` (primary
+sources, a Markdown report per question, run in the background). Those rules are written
+into `research-prompt.md` rather than loaded as a dependency, following this repo's rule
+about outside skills.
 
 ## 2. The map
 
@@ -68,6 +124,8 @@ Each topic gets a folder, `ideas/<slug>/`:
 - `map.json` is the source of truth. It changes only through the `idea-map` script.
 - `map.md` is regenerated after every change: a Mermaid mind map, the frontier, every
   node's details with sources, and the claimed list.
+- `research/<id>.md` holds one full report per research pass, linked from its node.
+- `.map.lock` is the write lock. It's harmless to delete when nothing is running.
 
 ```mermaid
 mindmap
@@ -97,9 +155,9 @@ mindmap
 
 Ideas marked ♻️ or ❌ stay on the map as dead ends, so a later session can see that branch
 was already explored. The **frontier** lists the open ideas (by novelty) and the open
-questions. `/diverge ideas/<slug> n5` expands one of them: it researches it, sends fresh
+questions. `/diverge ideas/<slug> n5` grows one idea: it researches it, sends fresh
 explorers with fresh draws down from it, checks their ideas, and adds the result as a new
-branch.
+branch. Questions are usually answered in the background before you ever pick one.
 
 ## 3. Why: the problem this attacks
 
@@ -286,8 +344,9 @@ with no worse a share of `holds` verdicts.
 ```
 skills/diverge/
   SKILL.md              the procedure: chart, expand, explore a node
-  idea-map              the map's only writer; JSON on stdin, renders map.md
-  research-prompt.md    researcher: findings, existing solutions, open questions
+  idea-map              the map's only writer; JSON on stdin, file-locked, renders map.md
+  research-prompt.md    researcher: report file, findings, existing solutions, open
+                        questions; records its own result when run in the background
   explorer-prompt.md    explorer: the draw, tail sampling, the idea format
   checker-prompt.md     checker: assumptions, prior art, viability, verdict
   lenses.txt            30 lenses       ┐
@@ -296,7 +355,7 @@ skills/diverge/
 ```
 
 The draw is only as diverse as these lists, so extend them freely. A longer list raises
-the entropy ceiling in §4.1. `tests/idea_map/` covers the script's refusals and rendering,
+the entropy ceiling in §4.1. `tests/idea_map/` covers the script's refusals, rendering and concurrent writers,
 and `scripts/verify-plugin.sh` runs them.
 
 ## 8. References

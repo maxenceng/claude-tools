@@ -121,8 +121,9 @@ your PATH and it works from any directory, since the archetype resolves from `~/
 `/diverge <topic>` charts new ideas as a resumable mind map in `ideas/<slug>/`. First it
 researches the landscape. Then parallel explorers, each pushed off the model's obvious
 answers by a random lens drawn with `shuf`, keep only low-probability ideas. Last, a
-fact-checker under normal conditions checks assumptions and prior art.
-`/diverge ideas/<slug> <node>` expands any open idea or question in a later session.
+fact-checker under normal conditions checks assumptions and prior art. Open questions go
+to background researchers, as wayfinder does with its research tickets.
+`/diverge ideas/<slug> <node>` grows any idea in a later session.
 
 [`plugins/ideation/README.md`](plugins/ideation/README.md) has the full guide, plus the
 evidence and formal arguments for each lever, what is not proven, and how to measure it.

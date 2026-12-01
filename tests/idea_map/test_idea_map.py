@@ -110,6 +110,29 @@ class IdeaMapTest(unittest.TestCase):
         self.assertIn("    n1{{🎲 Inversion x mycology}}", block)
         self.assertIn("      n2[⏳ n2 Mould as a timer]", block)
 
+    def test_concurrent_writers_lose_nothing(self):
+        # Background researchers record into one map at once; without the lock, the last
+        # read-modify-write wins and the others' findings vanish.
+        procs = [
+            subprocess.Popen([sys.executable, SCRIPT, "add", self.dir], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            for _ in range(12)
+        ]
+        for i, p in enumerate(procs):
+            p.stdin.write(json.dumps([{"kind": "finding", "title": f"f{i}", "parent": "n0"}]))
+            p.stdin.close()
+        for p in procs:
+            self.assertEqual(p.wait(), 0, p.stderr.read())
+        titles = {n["title"] for n in self.load()["nodes"].values()}
+        self.assertEqual({f"f{i}" for i in range(12)}, titles - {"Reduce food waste"})
+        self.assertEqual(len(self.load()["nodes"]), 13)
+
+    def test_a_research_report_renders_as_a_link(self):
+        q = json.loads(self.run_ok("add", self.dir, stdin=[{"ref": "q", "kind": "question", "title": "Safe?", "parent": "n0"}]))["q"]
+        self.run_ok("update", self.dir, q, stdin={"report": f"research/{q}.md", "answer": "Yes", "status": "resolved"})
+        self.assertIn(f"[research/{q}.md](research/{q}.md)", self.map_md())
+        self.assertNotIn(q, self.run_ok("frontier", self.dir))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,8 @@
 ---
 name: diverge
-description: Chart new ideas on a topic as a resumable mind map — research the landscape, send parallel explorers off the obvious answers with random lenses, fact-check under normal conditions, then expand any branch in a later session. Usage — /diverge <topic> | /diverge <map-dir> [node] | /diverge
+description: Chart new ideas on a topic as a resumable mind map — research the landscape, send parallel explorers off the obvious answers with random lenses, fact-check under normal conditions, clear open questions with background researchers, then expand any branch in a later session. Usage — /diverge <topic> | /diverge <map-dir> [node|fog] | /diverge
 disable-model-invocation: true
-argument-hint: "<topic> [explorers=N] | <map-dir> [node] [explorers=N] | (no args: list maps)"
+argument-hint: "<topic> [explorers=N] | <map-dir> [node|fog] [explorers=N] | (no args: list maps)"
 ---
 
 # Diverge
@@ -27,8 +27,10 @@ Explorers defer all judgement. **Research** grounds the run before they start, a
 
 Everything lands on a **map**: a mind map of where ideas went from the starting point,
 what each branch found, and which branches died and why. A map is resumable, like a
-wayfinder map: its **frontier** is the open ideas and open questions, and a later session
-expands one of them.
+wayfinder map: its **frontier** is the open ideas and open questions. Open questions are
+**fog**, and like wayfinder's research tickets they are cleared by background
+researchers fired the moment they appear, without waiting for a session; ideas wait for a
+human to pick which branch to grow.
 
 ## The map
 
@@ -37,15 +39,18 @@ One folder per topic, `ideas/<slug>/` under the current directory, holding `map.
 re-rendered on every change). Every change goes through the `idea-map` script in this
 skill's base directory, run as `python3 <base>/idea-map`, called `idea-map` below; its
 `--help` gives the exact stdin shapes. Read `map.json` freely; write it only through
-the script.
+the script, which holds a lock so background researchers can write at the same time.
+
+Every research pass also writes its full report, with sources and the searches behind
+it, to `research/<node id>.md` in the map folder; the node's `report` field links it.
 
 Node kinds, each a child of the node that produced it:
 
 | kind | is | key fields |
 |---|---|---|
-| `research` | one research pass | `summary` |
+| `research` | one research pass | `summary`, `report` |
 | `finding` | a fact it established | `sources` |
-| `question` | **fog**: a sharp question nothing has settled yet | `status`, later `answer`, `sources` |
+| `question` | **fog**: a sharp question nothing has settled yet | `status`, later `answer`, `summary`, `report`, `sources` |
 | `lens` | one explorer's draw | `lens`, `domains`, `words`, `model`, `round` |
 | `idea` | an idea, under the lens that produced it | `idea`, `probability`, `assumes`, then `verdict`, `novelty`, `viability`, `evidence`, `sources` |
 
@@ -61,6 +66,8 @@ map so the next session sees the branch was walked. Status is `open` (frontier),
 Choose by `$ARGUMENTS`:
 
 - **Empty** → `idea-map list`, show the result with each map's frontier, and stop.
+- **An existing map folder** followed by `fog` → *Clear the fog* over every open
+  question on the map, then report which researchers are running, and stop.
 - **An existing map folder**, optionally followed by a node id → *Expand*.
 - **Anything else** is a topic → *Chart*.
 
@@ -89,19 +96,26 @@ this list, since the list measures your prior.
 
 ### 3. Research the landscape
 
-Spawn one research subagent (general-purpose type, no model override) with
-[`research-prompt.md`](research-prompt.md), target: the topic as framed. Record its
-return in one `idea-map add` batch: a `research` node *Landscape* under `n0`, a `finding`
-per finding under it, a `question` per open question. Claim every existing solution it
-names with `idea-map mode`.
+Add a `research` node *Landscape* under `n0` first, so the report has an id to be filed
+under. Spawn one research subagent (general-purpose type, no model override) with
+[`research-prompt.md`](research-prompt.md), target: the topic as framed, and wait for it:
+the explorers need its findings. Record its return: `update` the research node with
+`summary` and `report`, then one `idea-map add` batch with a `finding` per finding and a
+`question` per open question, all under it. Claim every existing solution it names with
+`idea-map mode`.
 
-Done when every finding has a source and every existing solution is claimed.
+Done when every finding has a source, every existing solution is claimed, and
+`research/<id>.md` exists.
 
 ### 4. Explore
 
 Follow *Explore a node* below with `n0` as the node, round 1.
 
-### 5. Report
+### 5. Clear the fog
+
+Follow *Clear the fog* below over the questions this run added.
+
+### 6. Report
 
 Present to the user, from the map:
 
@@ -109,27 +123,26 @@ Present to the user, from the map:
 2. **Surviving ideas**, best first, novelty then viability. For each: id, idea, the
    mechanism in a sentence, the lens and model that produced it, the verdict with sources.
 3. **Already exists**, with links, and **failed the check**, with the fact that broke it.
-4. **The frontier** (`idea-map frontier`): what a next session could expand, ideas and
-   questions both, with the command to do it: `/diverge ideas/<slug> <id>`.
+4. **The frontier** (`idea-map frontier`): the ideas a next session could expand, with
+   the command to do it, `/diverge ideas/<slug> <id>`; and the questions, each marked as
+   being researched in the background or left in the fog for `/diverge ideas/<slug> fog`.
 5. One line of run stats: explorers spawned and returned; ideas raw → merged (dropped as
    claimed, dropped as duplicate) → surviving.
 
 ## Expand
 
-One expansion per invocation.
+One expansion per invocation; the background researchers *Clear the fog* fires are the
+exception, as research tickets are in wayfinder.
 
 1. `idea-map show <dir>` to load the map at low resolution. The node is the one named, or
    else the top of `idea-map frontier`. Show the user its path from the root.
-2. **A question** → spawn one research subagent with
-   [`research-prompt.md`](research-prompt.md), target: that question. Record its findings
-   as children of the question, `update` the question with `answer`, `sources` and
-   `status: resolved` (or leave it `open` with what would settle it if the research could
-   not). New questions it raises become `question` children. Report, then stop.
-3. **An idea** → research it first: a research subagent targeting the idea itself — what
-   it would take, what is near it, what is unsolved around it. Record a `research` node
-   under the idea with its findings and questions, and claim the existing solutions.
-   Then *Explore a node* with this idea, round = its lens's round + 1, and `update` the
-   idea to `status: expanded`. Report as in *Chart* step 5.
+2. **A question** → one question researcher as in *Clear the fog*, run in the foreground
+   since it is the whole job. Report its answer, then stop.
+3. **An idea** → research it first, as in *Chart* step 3 but with a `research` node under
+   the idea and the idea as target: what it would take, what is near it, what is unsolved
+   around it. Then *Explore a node* with this idea, round = its lens's round + 1, `update`
+   the idea to `status: expanded`, *Clear the fog* over the questions this run added, and
+   report as in *Chart* step 6.
 
 Done when the node's status has moved and `map.md` shows the new branch.
 
@@ -187,3 +200,21 @@ ideas with their ids. It gets no lens, domain or word: it is the normal-conditio
 each open question it raises as a `question` child of its idea.
 
 Done when every new idea has a verdict on the map.
+
+## Clear the fog
+
+Shared by *Chart*, *Expand* and `fog`. The questions are the open `question` nodes in
+scope: the ones this run added, or for `fog` every open question on the map that has no
+`report` yet.
+
+Take at most six, oldest first; the rest stay in the fog for a later `fog`. Spawn one
+research subagent per question, all in a single message and **in the background**:
+general-purpose type, no model override, [`research-prompt.md`](research-prompt.md) with
+the question as target and its *Record it yourself* section kept, filled in with the
+absolute path of `idea-map` and of the map folder. Each records its own findings, new
+questions and answer on the map through the locked script, so nothing waits on them and
+the session may end before they do.
+
+Done when every researcher is spawned. When one later returns while the session is still
+open, check its question on the map: if it carries no `report`, the researcher failed to
+record, so record its return yourself as in *Chart* step 3 and say so.

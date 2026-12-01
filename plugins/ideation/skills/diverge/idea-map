@@ -14,10 +14,15 @@ long text needs no shell quoting.
   idea-map list [ROOT]         maps under ROOT (default ./ideas)
   idea-map render DIR          re-render map.md
 
+Writers hold an exclusive lock on DIR/.map.lock, so background research agents can record
+their results into the same map at once without losing each other's writes.
+
 A node in `add` is {"kind", "title", "parent", ...fields}. `parent` is an existing id or
 the "ref" of a node earlier in the same batch, so a whole branch is added in one call.
 """
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import re
@@ -66,6 +71,18 @@ def load(d):
         raise MapError(f"no map at {p}")
     with open(p, encoding="utf-8") as f:
         return json.load(f)
+
+
+@contextlib.contextmanager
+def locked(d):
+    """Serialise read-modify-write cycles across processes."""
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, ".map.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def save(d, m):
@@ -302,7 +319,9 @@ def walk(m, nid, depth=0):
         yield from walk(m, k, depth + 1)
 
 
-def md_value(v):
+def md_value(v, key=None):
+    if key == "report":
+        return f" [{v}]({v})"
     if isinstance(v, list):
         return "\n" + "\n".join(f"  - {md_link(x)}" for x in v)
     return " " + str(v)
@@ -314,7 +333,7 @@ def md_link(x):
     return str(x)
 
 
-DETAIL_ORDER = ["idea", "summary", "lens", "model", "probability", "assumes", "verdict",
+DETAIL_ORDER = ["report", "idea", "summary", "lens", "model", "probability", "assumes", "verdict",
                 "novelty", "viability", "evidence", "answer", "sources", "also_from",
                 "status", "round"]
 SKIP = {"kind", "title", "parent", "added"}
@@ -344,7 +363,7 @@ def render(d, m):
         for k in keys:
             if node[k] in (None, "", []):
                 continue
-            lines.append(f"- **{k}:**{md_value(node[k])}")
+            lines.append(f"- **{k}:**{md_value(node[k], k)}")
         lines.append("")
     lines += ["## Claimed (the mode)", ""]
     lines += [f"- {i}" for i in m["mode"]] or ["_None yet._"]
@@ -366,11 +385,14 @@ def main(argv):
     try:
         if cmd == "list":
             cmd_list(args[0] if args else "ideas")
-        elif cmd in ("init", "add", "mode", "frontier", "render") and len(args) == 1:
-            {"init": cmd_init, "add": cmd_add, "mode": cmd_mode,
-             "frontier": cmd_frontier, "render": cmd_render}[cmd](args[0])
+        elif cmd in ("init", "add", "mode") and len(args) == 1:
+            with locked(args[0]):
+                {"init": cmd_init, "add": cmd_add, "mode": cmd_mode}[cmd](args[0])
+        elif cmd in ("frontier", "render") and len(args) == 1:
+            {"frontier": cmd_frontier, "render": cmd_render}[cmd](args[0])
         elif cmd == "update" and len(args) == 2:
-            cmd_update(*args)
+            with locked(args[0]):
+                cmd_update(*args)
         elif cmd == "show" and len(args) in (1, 2):
             cmd_show(*args)
         else:
