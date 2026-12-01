@@ -12,15 +12,24 @@ the same ones every run, the same ones every other model gives. Asking again, or
 for "creative" ideas, lands back in the same mode. This skill gets out of it with four
 levers, each independent of the others:
 
-- **Claim the mode first.** Write the obvious answers, and what already exists, down
-  before anyone explores, and filter every explorer's output against them. Explorers
-  never see the list: examples shown to a generator get copied, even under orders not to.
+- **Sample the mode first.** Before anyone explores, plain baseline agents, one per
+  model, answer the topic with no tricks. Their answers, plus what already exists, are
+  the **claimed** list, and every explorer's output is filtered against it. The mode is
+  measured, not guessed: your own list of "the obvious ideas" is one model's guess at its
+  own habits. Explorers never see the list: examples shown to a generator get copied,
+  even under orders not to.
 - **Lenses chosen by `shuf`, not by you.** Your own pick of "unusual angles" is itself a
   mode. Real randomness from the shell is not.
 - **Independent explorers.** Each runs in its own context, blind to the others, and on a
   rotating model: each model has its own mode.
 - **Tail sampling.** Each explorer estimates how likely a typical assistant would be to
-  propose each idea, and keeps only the **tail**: ideas under 10%.
+  propose each idea, and keeps only the **tail**: ideas under 10%. The estimate pushes
+  the explorer outward; it is not a measurement. The claimed list is the measurement.
+
+One explorer, the **control**, gets the same research and method but no draw. It tests
+the draw itself: if drawn explorers land in the claimed list as often as the control
+does, or the control keeps reaching their ideas, the draw is not earning its cost.
+`idea-map stats` compares the two, on one map or across many.
 
 Explorers defer all judgement. **Research** grounds the run before they start, and the
 **checker** judges after they finish; both work under normal conditions, with no lens.
@@ -51,8 +60,12 @@ Node kinds, each a child of the node that produced it:
 | `research` | one research pass | `summary`, `report` |
 | `finding` | a fact it established | `sources` |
 | `question` | **fog**: a sharp question nothing has settled yet | `status`, later `answer`, `summary`, `report`, `sources` |
-| `lens` | one explorer's draw | `lens`, `domains`, `words`, `model`, `round` |
-| `idea` | an idea, under the lens that produced it | `idea`, `probability`, `assumes`, then `verdict`, `novelty`, `viability`, `evidence`, `sources` |
+| `lens` | one explorer's draw; the control's has `control: true` and no draw | `lens`, `domains`, `words`, `model`, `round`, then `dropped` |
+| `idea` | an idea, under the lens that produced it | `idea`, `probability`, `assumes`, `also_from`, then `verdict`, `novelty`, `viability`, `evidence`, `sources` |
+
+`dropped` is `{"claimed": n, "duplicate": n}`: what the merge removed from that explorer's
+return. `also_from` lists the ids of the other lens nodes whose explorers reached the same
+idea.
 
 An idea's verdict is one of `holds`, `partly-known`, `unverifiable`, `exists`,
 `false-premise`; the last two close it as a dead end automatically, and it stays on the
@@ -71,7 +84,8 @@ Choose by `$ARGUMENTS`:
 - **An existing map folder**, optionally followed by a node id → *Expand*.
 - **Anything else** is a topic → *Chart*.
 
-Either may end with `explorers=N` (default 5, range 3–10).
+Either may end with `explorers=N` (default 5, range 3–10): the number of drawn explorers.
+The control is always added on top.
 
 ## Chart
 
@@ -85,14 +99,13 @@ frame.
 
 Done when `map.md` exists and the frame names every hard constraint.
 
-### 2. Claim the mode
+### 2. Sample the mode
 
-Write the 12–15 ideas you would give if asked this directly, with no tricks, plus any the
-user already mentioned. Be honest and quick: predictability is the point. Claim them with
-`idea-map mode`.
+Follow *Sample the mode* below with the topic as the start, then claim any idea the user
+already mentioned with `idea-map mode`.
 
-Done when at least 12 are claimed, before any research runs: research must not shape
-this list, since the list measures your prior.
+Done before any research runs: research must not shape this list, since the list
+measures the models' prior.
 
 ### 3. Research the landscape
 
@@ -126,8 +139,13 @@ Present to the user, from the map:
 4. **The frontier** (`idea-map frontier`): the ideas a next session could expand, with
    the command to do it, `/diverge ideas/<slug> <id>`; and the questions, each marked as
    being researched in the background or left in the fog for `/diverge ideas/<slug> fog`.
-5. One line of run stats: explorers spawned and returned; ideas raw → merged (dropped as
-   claimed, dropped as duplicate) → surviving.
+5. Run stats: baselines returned and ideas they claimed; explorers spawned and returned;
+   ideas raw → merged (dropped as claimed, dropped as duplicate) → surviving. Then the
+   output of `idea-map stats ideas/<slug>`, with one sentence on what it shows for this
+   run: whether the drawn explorers landed in the claimed list less often than the
+   control, how many of their ideas the control also reached, and how their verdicts and
+   novelty compare. One run is one data point; say so, and point to
+   `idea-map stats ideas/*` for the pooled picture across maps.
 
 ## Expand
 
@@ -138,13 +156,31 @@ exception, as research tickets are in wayfinder.
    else the top of `idea-map frontier`. Show the user its path from the root.
 2. **A question** → one question researcher as in *Clear the fog*, run in the foreground
    since it is the whole job. Report its answer, then stop.
-3. **An idea** → research it first, as in *Chart* step 3 but with a `research` node under
+3. **An idea** → *Sample the mode* with this idea as the start. Then research it, as in
+   *Chart* step 3 but with a `research` node under
    the idea and the idea as target: what it would take, what is near it, what is unsolved
    around it. Then *Explore a node* with this idea, round = its lens's round + 1, `update`
    the idea to `status: expanded`, *Clear the fog* over the questions this run added, and
    report as in *Chart* step 6.
 
 Done when the node's status has moved and `map.md` shows the new branch.
+
+## Sample the mode
+
+Shared by *Chart* and *Expand*. The **start** is the topic, or the idea being grown with
+its path from the root.
+
+Spawn three baselines in a single message: general-purpose subagent type, one each with
+model `opus`, `sonnet` and `haiku`, the prompt in [`baseline-prompt.md`](baseline-prompt.md)
+filled in with the frame and the start. Nothing else goes in: no research, no draw, no
+hint that their answers will be filtered against. Wait for them.
+
+Pool their lists, merge exact and near duplicates, and claim the rest with
+`idea-map mode`. Do not add ideas of your own: the point is that the claimed list is
+sampled, not written by the session that will judge against it. A baseline that fails is
+reported, not retried.
+
+Done when every returned baseline idea is claimed.
 
 ## Explore a node
 
@@ -166,26 +202,34 @@ returns, even when a draw looks useless here: a lens that forces a stretch is do
 job, and swapping it for a fitting one puts you back in the mode. Models go round-robin
 through `opus`, `sonnet`, `haiku`, starting with `opus`.
 
-Add one `lens` node per explorer under the start, with its draw, model and round.
+Add one `lens` node per explorer under the start, with its draw, model and round. Add one
+more for the control: title `Control (no draw)`, `control: true`, no lens, domains or
+words, the same round, and model `opus`, so it always has a drawn explorer on the same
+model to compare with.
 
 ### Send
 
-Spawn every explorer in a single message, so they run in parallel and blind to each
-other: general-purpose subagent type, its model set, the prompt in
-[`explorer-prompt.md`](explorer-prompt.md) filled in. An explorer that fails is reported,
-not retried.
+Spawn every explorer, the control included, in a single message, so they run in parallel
+and blind to each other: general-purpose subagent type, its model set, the prompt in
+[`explorer-prompt.md`](explorer-prompt.md) filled in. The control gets the same prompt
+with the changes that file lists for it, and the same research. An explorer that fails is
+reported, not retried.
 
 ### Merge
 
 Pool every returned idea, then:
 
 - Merge near-duplicates, keeping the more concrete wording; the merged idea sits under
-  the first lens that reached it, with `also_from` naming the others. Two blind explorers
-  converging is a signal; say so in the report.
+  the first drawn lens that reached it, with `also_from` listing the other lens ids. An
+  idea only the control reached sits under the control. Two blind explorers converging is
+  a signal; say so in the report. A drawn idea the control also reached is evidence the
+  draw was not needed for it; `stats` counts these.
 - Drop an idea that rewords a **claimed** one: the map's mode plus every idea already on
-  the map, so an expansion never rediscovers its own branch. Count these drops; a high
-  share means the draw was too weak, and the report says so.
+  the map, so an expansion never rediscovers its own branch.
 - Keep wild ideas. Strangeness is never a reason to drop at this step.
+- Count, for each explorer, the ideas dropped as claimed and as duplicates of another
+  explorer's idea, and `update` its lens node with `dropped`. A drawn explorer whose claimed
+  share is no lower than the control's did not get away from the mode; the report says so.
 
 Add the merged ideas under their lens nodes in one `idea-map add` batch.
 
