@@ -65,8 +65,10 @@ stdin:
 
 1. `python3 {idea-map path} add {map dir}` with a list: one
    `{"kind": "finding", "title": <fact>, "parent": "{node id}", "sources": [{"title", "url"}]}`
-   per finding, and one `{"kind": "question", "title": <question>, "parent": "{node id}"}`
-   per open question.
+   per finding, and one
+   `{"kind": "question", "title": <question>, "parent": "{node id}", "status": "parked"}`
+   per open question. They are parked, not open: a question you raise waits for someone to
+   pick it, so research never sets off more research on its own.
 2. `python3 {idea-map path} mode {map dir}` with the list of existing solution names.
 3. `python3 {idea-map path} update {map dir} {node id}` with
    `{"answer": <first line of Summary>, "summary": <Summary>, "report": "research/{node id}.md",
