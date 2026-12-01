@@ -12,16 +12,17 @@ from as a mind map you can keep expanding.
 |---|---|
 | `/diverge <topic> [explorers=N]` | Charts a new map in `ideas/<slug>/` |
 | `/diverge ideas/<slug> <node> [explorers=N]` | Expands one node: grows an idea, or answers an open question |
-| `/diverge ideas/<slug> fog` | Sends background researchers to every unanswered question |
+| `/diverge ideas/<slug> fog` | Sends up to 6 background researchers to the questions due one |
 | `/diverge` | Lists the maps here with their frontiers |
 
-`N` is 5 by default (range 3–10). Cost per run:
+`N` is 5 by default (range 3–10): the number of explorers with a random draw. A control
+explorer with no draw always runs alongside them. Cost per run:
 
 | Run | Subagents |
 |---|---|
-| Chart, or expand an idea | 1 researcher + N explorers + 1 checker, then up to 6 background researchers |
+| Chart, or expand an idea | 3 baselines (no tools) + 1 researcher + N explorers + 1 control + 1 checker per 8 ideas, and at most 6 background researchers |
 | Expand a question | 1 researcher |
-| `fog` | Up to 6 background researchers |
+| `fog` | Up to 6 background researchers, over questions due one |
 
 The skill is user-invoked only, so Claude never starts a run on its own.
 
@@ -37,15 +38,17 @@ brother: pizza, balloons, cake. 🍕🎈🎂
 The AI is like that friend. It always says the **most normal answers first**, because
 those are the ones it saw most while learning. `/diverge` plays a game to get past that:
 
-1. **📝 Write down the boring answers first.** "Pizza, balloons, cake." Now we know what
-   doesn't count as new.
+1. **📝 Ask three ordinary friends first.** Whatever they say ("pizza, balloons, cake") is
+   written down as the boring answers. Now we know what doesn't count as new, and we
+   didn't have to guess it.
 2. **🔎 A helper looks things up.** What parties already exist? What problems do people
    still have with them?
 3. **🎩 Everyone draws random cards from a hat.** One friend draws *"pirates"* and
    *"upside down"*, another draws *"bees"* and *"make it slower"*. They **must** use their
    cards, even when it feels silly. Silly cards take them places they'd never go alone.
 4. **🙈 Friends work in separate rooms.** If they could hear each other, they'd copy each
-   other. Apart, they go different ways.
+   other. Apart, they go different ways. One friend gets **no cards**, so we can see
+   whether the cards actually helped.
 5. **🙅 "Only weird ones, please."** Each friend throws away any idea most people would
    say, and keeps only the unusual ones.
 6. **🧐 A grown-up checks the ideas.** One calm person with a computer asks of each idea:
@@ -91,27 +94,29 @@ A chart run is one straight line. Each step finishes before the next starts:
 ```mermaid
 flowchart TD
     A["1 · Frame the topic"]
-    B["2 · Claim the mode<br/>12–15 obvious ideas, written before any research"]
+    B["2 · Sample the mode<br/>3 plain baselines, one per model, before any research"]
     C["3 · Research the landscape<br/>facts, existing solutions, open questions"]
-    D["4 · Draw<br/>shuf picks a lens, 2 domains, 3 words per explorer"]
-    E["5 · Explore<br/>N blind explorers in parallel, tail ideas only"]
-    F["6 · Merge<br/>dedupe, drop anything claimed"]
-    G["7 · Check<br/>assumptions, prior art, viability"]
-    H["8 · Clear the fog<br/>background researchers answer open questions"]
-    I["9 · Report"]
-    A --> B --> C --> D --> E --> F --> G --> H --> I
+    D["4 · Landscape fog<br/>up to 3 background researchers start on its questions"]
+    E["5 · Draw<br/>shuf picks a lens, 2 domains, 3 words per explorer"]
+    F["6 · Explore<br/>N blind explorers + 1 control with no draw, tail ideas only"]
+    G["7 · Merge<br/>dedupe, drop anything claimed, record drops per explorer"]
+    H["8 · Check<br/>waits for step 4, then batches of 8 ideas in parallel"]
+    I["9 · Clear the fog<br/>the checkers' questions, within 6 researchers per run"]
+    J["10 · Report"]
+    A --> B --> C --> D --> E --> F --> G --> H --> I --> J
 ```
 
 What each step reads and writes:
 
 | Step | Who | Uses | Adds to the map |
 |---|---|---|---|
-| 2 · Claim | you (the session) | its own prior only | the claimed list |
+| 2 · Sample | 3 baselines, no tools, opus/sonnet/haiku | the frame only | the claimed list |
 | 3 · Research | 1 researcher, web | the frame | 🔎 research node, findings, ❔ questions, `research/<id>.md`; existing solutions join the claimed list |
-| 4–5 · Explore | N explorers, no tools, models rotating opus/sonnet/haiku | the frame, research findings, their own draw | 🎲 one lens node each |
-| 6 · Merge | you | explorer ideas, the claimed list | idea nodes under their lens |
-| 7 · Check | 1 checker, web | the ideas and their assumptions | a verdict on each idea, ❔ questions |
-| 8 · Fog | up to 6 researchers, web, **background** | one open question each | findings, an answer and a report under each question |
+| 4 · Landscape fog | up to 3 researchers, web, **background** | one open question each | findings, an answer and a report under each question |
+| 5–6 · Explore | N explorers, no tools, models rotating opus/sonnet/haiku, plus 1 control on opus | the frame, research findings, their own draw (the control: none) | 🎲 one lens node each, ⚖️ one for the control |
+| 7 · Merge | you | explorer ideas, the claimed list | idea nodes under their lens; each lens's drop counts |
+| 8 · Check | 1 checker per 8 ideas, web, in parallel | a batch of ideas and their assumptions, plus everything research settled | a verdict and search count on each idea, ❔ questions |
+| 9 · Fog | the rest of the 6, web, **background** | one open question each | as step 4 |
 
 Explorers never see the claimed list: it is applied at merge time (see §4.5).
 
@@ -121,13 +126,13 @@ Explorers never see the claimed list: it is applied at merge time (see §4.5).
 flowchart TD
     subgraph S1["/diverge ideas/slug n5 · grow an idea"]
         direction TB
-        P1["Research the idea"] --> P2["Draw + explore from it"] --> P3["Merge + check"] --> P4["Clear the fog"]
+        P0["Sample the mode for the idea"] --> P1["Research the idea"] --> P1b["Fog: its questions"] --> P2["Draw + explore from it"] --> P3["Merge + check"] --> P4["Fog: the checkers' questions"]
     end
     subgraph S2["/diverge ideas/slug n3 · answer a question"]
         direction TB
         Q1["Research the question"] --> Q2["Record the answer"]
     end
-    subgraph S3["/diverge ideas/slug fog · clear all open questions"]
+    subgraph S3["/diverge ideas/slug fog · clear open questions"]
         direction TB
         R1["Up to 6 background researchers"] --> R2["Each records its own answer"]
     end
@@ -136,7 +141,8 @@ flowchart TD
 Two phases, kept apart on purpose:
 
 - **Variation**: explorers with no tools, each with a random draw, blind to one another,
-  keeping only ideas they estimate a typical assistant would rarely suggest.
+  keeping only ideas they estimate a typical assistant would rarely suggest. The control
+  explorer does the same without a draw.
 - **Selection**: researchers before them, the checker after them. All have web access,
   no lens, and the default model. This is the "normal conditions" pass.
 
@@ -146,15 +152,23 @@ Wayfinder fires its research tickets as parallel background agents when it chart
 map, and they are the one exception to its one-ticket-per-session rule. `/diverge`
 handles open questions the same way:
 
-- Every question a run adds gets a researcher as soon as the run ends, up to six. Any
-  beyond six wait for `/diverge ideas/<slug> fog`.
+- A run spends at most six researchers. Up to three take the landscape questions as soon
+  as research has raised them, so they work while the explorers do. The rest take the
+  questions the checkers raise. Any left over wait for `/diverge ideas/<slug> fog`.
+- The checkers wait for the landscape researchers. In the first test run they didn't, and
+  two verdicts were wrong by the time the answers landed: one idea "held" although a
+  researcher had meanwhile explained the problem it targeted.
 - Each researcher writes its full report to `research/<question id>.md` and records its
   findings, new questions and answer on the map itself. You can close the session; the
   map fills in as they finish.
 - Several researchers write to the same map at once. `idea-map` takes a file lock
   (`.map.lock`) around every write, so none of their results are lost.
-- Researchers don't spawn more researchers. A question they raise stays in the fog until
-  the next run or `fog`, which keeps the cost bounded.
+- Researchers don't spawn more researchers, and the questions they raise arrive
+  **parked**: listed on the map, but never picked up by a run or by `fog`. In the first
+  test run, 12 researched questions raised 46 new ones, so an unparked queue grows faster
+  than it clears. Name a parked question (`/diverge ideas/<slug> n42`) to research it.
+- Questions about a dead idea are parked too, since they block nothing.
+  `idea-map fog ideas/<slug>` lists the questions that are due a researcher.
 
 This mirrors what wayfinder gets from the research skill in `mattpocock-skills` (primary
 sources, a Markdown report per question, run in the background). Those rules are written
@@ -194,7 +208,8 @@ mindmap
 | research | 🔎 square | One research pass, with a summary |
 | finding | rounded | A sourced fact |
 | question | ❔ cloud | **Fog**: a sharp question nothing has settled yet. It sits on the frontier. |
-| lens | 🎲 hexagon | One explorer's random draw and model |
+| lens | 🎲 hexagon | One explorer's random draw and model, and how many of its ideas the merge dropped |
+| control | ⚖️ hexagon | The explorer with no draw, kept for comparison |
 | idea | square | ✅ holds · 🟡 partly known · ❓ unverifiable · ♻️ exists · ❌ false premise · ⏳ unchecked · 🌱 expanded |
 
 Ideas marked ♻️ or ❌ stay on the map as dead ends, so a later session can see that branch
@@ -328,6 +343,11 @@ independence that convergence is evidence the idea is strong, not just likely.
   tasks tested [14]. The checker is a separate subagent that sees only the ideas and
   their stated assumptions, not the explorer's reasoning. It cuts ideas for a false
   premise or existing prior art, not for being strange.
+- **A checker needs room to search.** Checkers take at most eight ideas each and run in
+  parallel. An idea needs at least two prior-art searches under different phrasings to
+  be judged `holds`; with fewer it is `unverifiable`, and every verdict records its
+  search count. In the first test run a single checker took 35 ideas and averaged about
+  1.5 searches each, so "holds" meant "nothing found quickly".
 
 ### 4.5 Why explorers never see the obvious answers
 
@@ -342,9 +362,31 @@ applied **afterwards**, as a filter at merge time. Explorers avoid the mode by t
 sampling (§4.2), not by reading a list. Research findings and open problems do reach
 explorers. Existing solutions do not.
 
-The mode list is written **before** research runs, so it records the model's unprompted
-prior. The share of explorer ideas it filters out shows how strongly the draw pulled away
-from that prior, and the report prints it.
+The mode list is **sampled**, not written. Three baseline subagents, one each on opus,
+sonnet and haiku, get only the frame and a plain request for ideas, before research runs.
+An earlier version had the orchestrating session write the obvious ideas down itself.
+That is one model guessing at its own habits, the same self-estimate §5 distrusts, and it
+is written by the session that later judges against it. Sampling plain answers from three
+models measures the mode across the models that also do the exploring. The share of each
+explorer's ideas the list filters out is recorded on its lens node.
+
+### 4.6 The control: testing the draw inside every run
+
+The levers above argue the draw *should* help. A control explorer checks whether it *did*.
+It gets the same frame, research, model (opus) and method as the drawn explorers, and runs
+blind with them, but has no lens, domains or words. Only the draw differs, so differences
+between the control and the drawn explorers are attributable to the draw:
+
+- **Claimed share.** The draw is meant to pull explorers off the mode. If drawn explorers
+  land in the claimed list as often as the control, it didn't.
+- **Control also reached.** A drawn idea the control found without a draw didn't need the
+  draw.
+- **Verdicts and novelty.** Strange is not the same as good (§5). If drawn ideas survive
+  the check less often, or score no higher on novelty, the draw adds noise.
+
+`idea-map stats ideas/<slug>` prints these for one map, and `idea-map stats ideas/*` pools
+them across maps. One run is one control against N drawn explorers, so a single map is an
+anecdote; the pooled table across topics is the evidence.
 
 ## 5. What is not proven
 
@@ -353,12 +395,19 @@ from that prior, and the report prints it.
   metrics. §6 gives a protocol to measure it.
 - **Self-estimated probabilities are approximate.** The 10% tail cut-off relies on the model
   judging what is typical for itself. Over-estimating keeps ordinary ideas. Under-estimating
-  throws good ones away.
+  throws good ones away. In the first full test run every kept idea was rated 3–9%, and
+  some of them still matched the claimed list, so the estimate pushes explorers outward
+  but measures nothing. The sampled mode list (§4.5) is the measurement.
+- **The control is one explorer.** Per run it is one sample against N, on one model, so a
+  difference on a single map may be chance. Pool `stats` across several maps before
+  concluding the draw helps or doesn't. The baselines and the control also miss the mode
+  of what *people* would suggest; only a human-rated comparison (§6) covers that.
 - **I(X;L) is not guaranteed.** An explorer can satisfy the draw on the surface and still
   write a typical idea. The merge drop count is the warning sign.
 - **The checker can be wrong.** Prior-art search misses things described in other
-  vocabulary, and "unverifiable" is often the honest answer. Every verdict links its
-  sources so you can check it.
+  vocabulary, and "unverifiable" is often the honest answer. Two searches is a floor, not
+  proof of absence. Every verdict links its sources and records how many searches it
+  rests on, so you can check it.
 - **Strange is not the same as good.** Novelty and viability are scored separately because
   they trade off [1, 9]. Si et al.'s follow-up found that LLM ideas rated novel lost more
   of their score than human ideas once they were actually carried out [17].
@@ -368,7 +417,9 @@ from that prior, and the report prints it.
 
 ## 6. Measuring it yourself
 
-To test `/diverge` on your own topics, compare at an **equal number of ideas**:
+Every run measures part of this already: `idea-map stats` compares the drawn explorers
+with the control (§4.6). That isolates the draw, but not the rest of the pipeline, against
+plainly asking. For that, compare at an **equal number of ideas**:
 
 1. **Baseline**: ask the same model for *k* ideas in one plain prompt, repeated until you
    have as many as `/diverge` produced.
@@ -388,11 +439,16 @@ with no worse a share of `holds` verdicts.
 ```
 skills/diverge/
   SKILL.md              the procedure: chart, expand, explore a node
-  idea-map              the map's only writer; JSON on stdin, file-locked, renders map.md
+  idea-map              the map's only writer; JSON on stdin, file-locked, renders map.md;
+                        `stats` compares control and drawn explorers; `fog` lists
+                        the questions due a researcher
+  baseline-prompt.md    baseline: a plain request for ideas, sampled to build the mode
   research-prompt.md    researcher: report file, findings, existing solutions, open
                         questions; records its own result when run in the background
-  explorer-prompt.md    explorer: the draw, tail sampling, the idea format
-  checker-prompt.md     checker: assumptions, prior art, viability, verdict
+  explorer-prompt.md    explorer: the draw, tail sampling, the idea format; the control's
+                        changes
+  checker-prompt.md     checker: assumptions, prior art (two searches minimum),
+                        viability, verdict; given what research settled
   lenses.txt            60 lenses       ┐
   domains.txt           199 domains     ├ drawn with shuf
   words.txt             479 seed words  ┘

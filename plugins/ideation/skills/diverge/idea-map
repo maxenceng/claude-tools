@@ -11,14 +11,25 @@ long text needs no shell quoting.
   idea-map mode DIR            stdin ["obvious idea", ...]         claim mode ideas
   idea-map show DIR [ID]       summary, or one node with its path and children
   idea-map frontier DIR        open ideas and open questions, best first
+  idea-map fog DIR [N]         up to N (default 6) questions due a researcher, oldest first
   idea-map list [ROOT]         maps under ROOT (default ./ideas)
   idea-map render DIR          re-render map.md
+  idea-map stats DIR [DIR...]  control vs drawn explorers, per map and pooled
 
 Writers hold an exclusive lock on DIR/.map.lock, so background research agents can record
 their results into the same map at once without losing each other's writes.
 
 A node in `add` is {"kind", "title", "parent", ...fields}. `parent` is an existing id or
 the "ref" of a node earlier in the same batch, so a whole branch is added in one call.
+An idea's `also_from` lists lens ids (or refs from the same batch) the same way.
+
+A lens node marked `"control": true` is the explorer that got no draw. After the merge,
+each lens records `"dropped": {"claimed": n, "duplicate": n}`, and `stats` compares the
+control with the drawn explorers.
+
+A question is due a researcher when it is open, has no report yet, and does not hang off a
+dead idea. Questions that background researchers raise arrive `parked`: they stay on the
+map but never join the fog on their own, so research cannot feed itself.
 """
 import contextlib
 import datetime
@@ -107,6 +118,18 @@ def next_id(m):
 
 
 def validate_fields(node):
+    if "control" in node and not isinstance(node["control"], bool):
+        raise MapError("control is true or false")
+    if node.get("kind") != "lens" and ("control" in node or "dropped" in node):
+        raise MapError("only a lens takes control or dropped")
+    if "searches" in node and (not isinstance(node["searches"], int) or isinstance(node["searches"], bool)
+                               or node["searches"] < 0):
+        raise MapError("searches is a count of 0 or more")
+    if "dropped" in node:
+        dropped = node["dropped"]
+        if (not isinstance(dropped, dict) or set(dropped) - {"claimed", "duplicate"}
+                or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in dropped.values())):
+            raise MapError('dropped is {"claimed": n, "duplicate": n} with counts of 0 or more')
     if "status" in node and node["status"] not in STATUSES:
         raise MapError(f"status '{node['status']}' is not one of {sorted(STATUSES)}")
     if node.get("verdict") is not None and node.get("kind") != "idea":
@@ -161,6 +184,16 @@ def cmd_add(d):
         if parent not in m["nodes"] and parent not in staged:
             raise MapError(f"parent '{node.get('parent')}' is neither an existing id nor an earlier ref")
         node["parent"] = parent
+        if "also_from" in node:
+            also = node["also_from"]
+            if not isinstance(also, list):
+                raise MapError("also_from is a list of lens ids")
+            also = [refs.get(a, a) for a in also]
+            for a in also:
+                target = m["nodes"].get(a) or staged.get(a)
+                if not target or target.get("kind") != "lens":
+                    raise MapError(f"also_from '{a}' is not a lens id or an earlier lens ref")
+            node["also_from"] = also
         if kind in OPEN_BY_DEFAULT:
             node.setdefault("status", "open")
         validate_fields(node)
@@ -230,6 +263,27 @@ def frontier(m):
         if v["kind"] in OPEN_BY_DEFAULT and v.get("status") == "open"
     ]
     return sorted(open_nodes, key=score)
+
+
+def due(m):
+    """Questions a researcher should take next: open, unresearched, not under a dead idea."""
+    out = []
+    for k, v in m["nodes"].items():
+        if v["kind"] != "question" or v.get("status") != "open" or v.get("report"):
+            continue
+        parent = m["nodes"].get(v.get("parent")) or {}
+        if parent.get("kind") == "idea" and parent.get("status") == "dead":
+            continue
+        out.append(k)
+    return sorted(out, key=lambda x: int(x[1:]))
+
+
+def cmd_fog(d, limit="6"):
+    if not str(limit).isdigit():
+        raise MapError("fog takes a count, e.g. idea-map fog DIR 3")
+    m = load(d)
+    for k in due(m)[: int(limit)]:
+        print(f"{k}\t{m['nodes'][k]['title']}")
 
 
 def one_line(node):
@@ -304,7 +358,8 @@ def shape(nid, node):
     if kind == "finding":
         return f"{nid}({t})"
     if kind == "lens":
-        return f"{nid}{{{{🎲 {t}}}}}"
+        icon = "⚖️" if node.get("control") else "🎲"
+        return f"{nid}{{{{{icon} {t}}}}}"
     if kind == "question":
         icon = "✔️" if node.get("status") == "resolved" else "❔"
         return f"{nid})"+f"{icon} {nid} {t}"+"("
@@ -355,8 +410,8 @@ def md_link(x):
     return md_text(x)
 
 
-DETAIL_ORDER = ["report", "idea", "summary", "lens", "model", "probability", "assumes", "verdict",
-                "novelty", "viability", "evidence", "answer", "sources", "also_from",
+DETAIL_ORDER = ["report", "idea", "summary", "lens", "control", "model", "dropped", "probability", "assumes", "verdict",
+                "novelty", "viability", "searches", "evidence", "answer", "sources", "also_from",
                 "status", "round"]
 SKIP = {"kind", "title", "parent", "added"}
 
@@ -364,7 +419,7 @@ SKIP = {"kind", "title", "parent", "added"}
 def render(d, m):
     lines = [f"# Idea map: {md_text(m['topic'])}", "", md_text(m.get("frame", "")), "",
              "Rendered from `map.json` by `idea-map`; edit through the script, not here.", "",
-             "Legend: 🔎 research · 🎲 explorer lens · ✅ holds · 🟡 partly known · ♻️ exists · "
+             "Legend: 🔎 research · 🎲 explorer lens · ⚖️ control explorer, no draw · ✅ holds · 🟡 partly known · ♻️ exists · "
              "❌ false premise · ❓ unverifiable · ⏳ unchecked · ❔ open question · 🌱 expanded", "",
              "## Map", "", "```mermaid", "mindmap"]
     for nid, depth in walk(m, "n0"):
@@ -372,6 +427,10 @@ def render(d, m):
     lines += ["```", "", "## Frontier", ""]
     fr = frontier(m)
     lines += [f"- `{k}` {md_text(one_line(v))}" for k, v in fr] or ["_Nothing open._"]
+    parked = [(k, v) for k, v in m["nodes"].items() if v["kind"] == "question" and v.get("status") == "parked"]
+    if parked:
+        lines += ["", "Parked questions, researched only when named:", ""]
+        lines += [f"- `{k}` {md_text(v['title'])}" for k, v in sorted(parked, key=lambda kv: int(kv[0][1:]))]
     lines += ["", "## Nodes", ""]
     for nid, _ in walk(m, "n0"):
         if nid == "n0":
@@ -399,8 +458,105 @@ def cmd_render(d):
     print(os.path.join(d, "map.md"))
 
 
+# --- stats -----------------------------------------------------------------------------
+
+SURVIVING = {"holds", "partly-known", "unverifiable"}
+
+
+def tally(m):
+    """Per group (control, drawn): what the explorers returned and what became of it."""
+    nodes = m["nodes"]
+    lenses = {k: v for k, v in nodes.items() if v["kind"] == "lens"}
+    controls = {k for k, v in lenses.items() if v.get("control")}
+    groups = {}
+    for name, ids in (("control", controls), ("drawn", set(lenses) - controls)):
+        g = {"explorers": len(ids), "kept": 0, "claimed": 0, "duplicate": 0, "unrecorded": 0,
+             "checked": 0, "holds": 0, "surviving": 0, "novelty": [], "control_reached": 0}
+        for lid in ids:
+            dropped = lenses[lid].get("dropped")
+            if dropped is None:
+                g["unrecorded"] += 1
+            else:
+                g["claimed"] += dropped.get("claimed", 0)
+                g["duplicate"] += dropped.get("duplicate", 0)
+        for v in nodes.values():
+            if v["kind"] != "idea" or v.get("parent") not in ids:
+                continue
+            g["kept"] += 1
+            if name == "drawn" and controls & set(v.get("also_from") or []):
+                g["control_reached"] += 1
+            if v.get("verdict"):
+                g["checked"] += 1
+                g["holds"] += v["verdict"] == "holds"
+                g["surviving"] += v["verdict"] in SURVIVING
+                if v.get("novelty") is not None:
+                    g["novelty"].append(v["novelty"])
+        groups[name] = g
+    return groups
+
+
+def pct(n, d):
+    return f"{100 * n / d:.0f}%" if d else "–"
+
+
+def stats_rows(groups):
+    rows = []
+    for name in ("control", "drawn"):
+        g = groups[name]
+        returned = g["kept"] + g["claimed"] + g["duplicate"]
+        nov = g["novelty"]
+        rows.append([
+            name, str(g["explorers"]), str(returned), str(g["kept"]),
+            pct(g["claimed"], returned), pct(g["surviving"], g["checked"]),
+            pct(g["holds"], g["checked"]), f"{sum(nov) / len(nov):.1f}" if nov else "–",
+            pct(g["control_reached"], g["kept"]) if name == "drawn" else "",
+        ])
+    return rows
+
+
+STATS_HEAD = ["group", "explorers", "returned", "kept", "claimed", "surviving", "holds",
+              "novelty", "control also reached"]
+
+
+def print_table(rows):
+    widths = [max(len(r[i]) for r in [STATS_HEAD] + rows) for i in range(len(STATS_HEAD))]
+    for r in [STATS_HEAD] + rows:
+        print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+
+
+def cmd_stats(dirs):
+    pooled = None
+    counted = 0
+    for d in dirs:
+        g = tally(load(d))
+        print(f"{d}: {load(d)['topic']}")
+        print_table(stats_rows(g))
+        unrecorded = g["control"]["unrecorded"] + g["drawn"]["unrecorded"]
+        if unrecorded:
+            print(f"  ({unrecorded} lens node(s) have no `dropped` yet, so 'returned' and 'claimed' undercount)")
+        if not g["control"]["explorers"]:
+            print("  (no control explorer on this map: nothing to compare against)")
+        print()
+        counted += 1
+        if pooled is None:
+            pooled = g
+        else:
+            for name in pooled:
+                for k, v in g[name].items():
+                    pooled[name][k] += v
+    if counted > 1:
+        print(f"pooled over {counted} maps:")
+        print_table(stats_rows(pooled))
+    print()
+    print("returned = kept + dropped at merge. claimed = share of returned that matched the")
+    print("claimed list. surviving and holds = share of checked ideas. novelty = the checker's")
+    print("mean (1-5). control also reached = share of drawn ideas the control found too.")
+
+
 def main(argv):
-    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+    if len(argv) < 2 or "-h" in argv[1:] or "--help" in argv[1:]:
+        # Checked before any command runs, so `idea-map add --help` can never treat
+        # "--help" as a map folder and create it.
         print(__doc__)
         return
     cmd, args = argv[1], argv[2:]
@@ -417,6 +573,10 @@ def main(argv):
                 cmd_update(*args)
         elif cmd == "show" and len(args) in (1, 2):
             cmd_show(*args)
+        elif cmd == "fog" and len(args) in (1, 2):
+            cmd_fog(*args)
+        elif cmd == "stats" and args:
+            cmd_stats(args)
         else:
             die(f"bad usage: {' '.join(argv[1:])} (see --help)")
     except MapError as e:
