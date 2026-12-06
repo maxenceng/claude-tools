@@ -1,7 +1,7 @@
 {
   "name": "ideation",
-  "description": "Divergent idea generation: parallel explorer subagents pushed off the model's obvious answers by random lenses, then a normal-conditions fact-checker",
-  "version": "1.1.0",
+  "description": "Divergent idea generation: parallel explorer subagents pushed off the model's obvious answers by random lenses, a blind merge, a normal-conditions fact-checker, then converging what holds into attacked use cases and draft tickets",
+  "version": "1.2.0",
   "author": {
     "name": "maxenceng"
   }

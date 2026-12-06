@@ -10,19 +10,28 @@ from as a mind map you can keep expanding.
 
 | Command | Does |
 |---|---|
-| `/diverge <topic> [explorers=N]` | Charts a new map in `ideas/<slug>/` |
-| `/diverge ideas/<slug> <node> [explorers=N]` | Expands one node: grows an idea, or answers an open question |
+| `/diverge <topic> [explorers=N] [lite]` | Charts a new map in `ideas/<slug>/` |
+| `/diverge ideas/<slug> <node> [explorers=N] [lite]` | Expands one node: grows an idea, or answers an open question |
 | `/diverge ideas/<slug> fog` | Sends up to 6 background researchers to the questions due one |
-| `/diverge` | Lists the maps here with their frontiers |
+| `/diverge ideas/<slug> converge` | Turns the ideas that hold into attacked use cases and draft tickets |
+| `/diverge` | Lists the maps here with their frontiers and how many ideas are ready |
 
 `N` is 5 by default (range 3–10): the number of explorers with a random draw. A control
 explorer with no draw always runs alongside them. Cost per run:
 
 | Run | Subagents |
 |---|---|
-| Chart, or expand an idea | 3 baselines (no tools) + 1 researcher + N explorers + 1 control + 1 checker per 8 ideas, and at most 6 background researchers |
+| Chart, or expand an idea | 6 baselines (two passes of 3, no tools) + 1 researcher + N explorers + 1 control + 1 merger + 1 checker per 8 ideas, and at most 6 background researchers: about 25 |
+| `lite` chart or expansion | 3 baselines + 1 researcher + 3 explorers + 1 control + 1 merger + the checkers, no background researchers: about 12 |
 | Expand a question | 1 researcher |
 | `fog` | Up to 6 background researchers, over questions due one |
+| `converge` | 1 attacker per use case |
+
+The skill borrows its map from **wayfinder**, a skill in this marketplace's
+`ddd-workflow` plugin that charts an effort too big for one session as a map of decision
+tickets. Its **frontier** is the set of tickets you can work on next, and its research
+tickets are answered by background agents. `/diverge` works the same way with ideas and
+questions in place of tickets.
 
 The skill is user-invoked only, so Claude never starts a run on its own.
 
@@ -57,6 +66,9 @@ those are the ones it saw most while learning. `/diverge` plays a game to get pa
    which cards led to which ideas: great ✅, already exists ♻️, wrong ❌. Open questions ❔
    go to helpers who look them up on their own, even after you leave.
 8. **🌱 Come back later** and say "grow *that* branch". The game runs again from that idea.
+9. **🎯 Pick and plan.** When some ideas keep passing the checks, write down the problem
+   each one solves and how you'd know it worked. A grumpy friend tries to poke holes in
+   each plan. Only plans that survive the poking get a to-do list.
 
 **In one line:** the AI is good at checking ideas but bad at surprising itself, so random
 cards, separate rooms and "no boring answers" make the surprises, and a careful checker
@@ -67,10 +79,9 @@ spreads out to find many different ideas. *Convergent* thinking narrows down to 
 that is true and works. The AI is weakest at spreading out, so the skill is named after
 that. The checker at the end is the narrowing-down part.
 
-**What is `shuf`?** A standard command-line tool that shuffles lines randomly: the hat in
-step 3. `shuf -n 3 words.txt` draws 3 random lines from the file. The AI can't pick
-randomly (ask it for "a random topic" and it picks the same few every time), so the cards
-come from `shuf`, which the AI can't bias.
+**Who draws the cards?** The computer's own dice, not the AI. The AI can't pick randomly
+(ask it for "a random topic" and it picks the same few every time), so `idea-map draw`
+takes the cards from the operating system's random source, which the AI can't bias.
 
 ---
 
@@ -94,31 +105,36 @@ A chart run is one straight line. Each step finishes before the next starts:
 ```mermaid
 flowchart TD
     A["1 · Frame the topic"]
-    B["2 · Sample the mode<br/>3 plain baselines, one per model, before any research"]
+    B["2 · Sample the prior<br/>3 plain baselines, one per model, before any research"]
     C["3 · Research the landscape<br/>facts, existing solutions, open questions"]
-    D["4 · Landscape fog<br/>up to 3 background researchers start on its questions"]
-    E["5 · Draw<br/>shuf picks a lens, 2 domains, 3 words per explorer"]
-    F["6 · Explore<br/>N blind explorers + 1 control with no draw, tail ideas only"]
-    G["7 · Merge<br/>dedupe, drop anything claimed, record drops per explorer"]
-    H["8 · Check<br/>waits for step 4, then batches of 8 ideas in parallel"]
-    I["9 · Clear the fog<br/>the checkers' questions, within 6 researchers per run"]
-    J["10 · Report"]
-    A --> B --> C --> D --> E --> F --> G --> H --> I --> J
+    C2["4 · Sample the informed mode<br/>3 baselines again, given the findings"]
+    D["5 · Landscape fog<br/>up to 3 background researchers start on its questions"]
+    E["6 · Draw<br/>the OS random source picks a lens, 2 domains, 3 words per explorer"]
+    F["7 · Explore<br/>N blind explorers + 1 control with no draw, each writes a file"]
+    G["8 · Blind merge<br/>a merger sees anonymous ideas only: claimed? duplicates?"]
+    H["9 · Check<br/>waits for step 5, then batches of 8 ideas in parallel"]
+    I["10 · Clear the fog<br/>the checkers' questions, within 6 researchers per run"]
+    J["11 · Report, then take a break?"]
+    A --> B --> C --> C2 --> D --> E --> F --> G --> H --> I --> J
 ```
 
 What each step reads and writes:
 
 | Step | Who | Uses | Adds to the map |
 |---|---|---|---|
-| 2 · Sample | 3 baselines, no tools, opus/sonnet/haiku | the frame only | the claimed list |
-| 3 · Research | 1 researcher, web | the frame | 🔎 research node, findings, ❔ questions, `research/<id>.md`; existing solutions join the claimed list |
-| 4 · Landscape fog | up to 3 researchers, web, **background** | one open question each | findings, an answer and a report under each question |
-| 5–6 · Explore | N explorers, no tools, models rotating opus/sonnet/haiku, plus 1 control on opus | the frame, research findings, their own draw (the control: none) | 🎲 one lens node each, ⚖️ one for the control |
-| 7 · Merge | you | explorer ideas, the claimed list | idea nodes under their lens; each lens's drop counts |
-| 8 · Check | 1 checker per 8 ideas, web, in parallel | a batch of ideas and their assumptions, plus everything research settled | a verdict and search count on each idea, ❔ questions |
-| 9 · Fog | the rest of the 6, web, **background** | one open question each | as step 4 |
+| 2 · Prior | 3 baselines, no tools, opus/sonnet/haiku | the frame only | the claimed list (`prior`) |
+| 3 · Research | 1 researcher, web | the frame | 🔎 research node, findings, ❔ questions, `research/<id>-<name>.md`; existing solutions join the claimed list |
+| 4 · Informed | 3 baselines, no tools | the frame and the findings, never the existing solutions | the claimed list (`informed`) |
+| 5 · Landscape fog | up to 3 researchers, web, **background** | one open question each | findings, an answer and a report under each question |
+| 6–7 · Explore | N explorers, no tools, models rotating opus/sonnet/haiku, plus 1 control on opus | the frame, research findings, their own draw (the control: none) | 🎲 one lens node each, ⚖️ one for the control; ideas go to `.explore/<lens id>.md` |
+| 8 · Merge | 1 blind merger, no tools but its pool file | anonymous ideas and the claimed list | idea nodes under their lens; each lens's drop counts; hits on the claimed list |
+| 9 · Check | 1 checker per 8 ideas, web, in parallel, recording on the map | a batch of idea ids, plus everything research settled | a verdict, novelty and search count on each idea, ❔ questions |
+| 10 · Fog | the rest of the 6, web, **background** | one open question each | as step 5 |
 
-Explorers never see the claimed list: it is applied at merge time (see §4.5).
+Baselines, explorers and the merger run as `diverge-thinker`, an agent with no web, shell
+or MCP access, told never to read the map. Explorers never see the claimed list: it is
+applied at merge time (see §4.5). With `lite`, step 2 and the background researchers are
+skipped and only 3 explorers run.
 
 **Later sessions** start from the map, not from scratch:
 
@@ -146,6 +162,40 @@ Two phases, kept apart on purpose:
 - **Selection**: researchers before them, the checker after them. All have web access,
   no lens, and the default model. This is the "normal conditions" pass.
 
+### Take a break, then converge
+
+A map never ends by itself: every check adds questions, so the frontier keeps growing. On
+one long test run a single expansion added 23 questions, while a `fog` run clears six.
+So every run that reports ends by asking whether to stop exploring.
+
+`idea-map ready` lists the ideas ready to write up: verdict `holds` or `partly-known`,
+still open or expanded, no ticket yet, and no open question directly under them. If any
+are ready, the skill asks: **converge now**, **keep exploring** or **stop here**. It
+recommends converging when two or more `holds` ideas are ready, or when most of the run's
+ideas came back claimed or dead, since more exploring is finding less. It never converges
+without your answer.
+
+Converging (`/diverge ideas/<slug> converge`) runs no explorers or researchers:
+
+1. It reads the ready ideas' pages, reports and answered questions.
+2. It writes `use-cases.md`, one section per **problem** rather than per idea: who hits
+   it, the evidence with node ids, the solution with the conditions the checks added,
+   acceptance criteria a reviewer can answer yes or no, and what's still open.
+3. One attacker per use case looks for where it is wrong: evidence that doesn't say what
+   is claimed (WRONG), a case the solution misses (MISSING), a scenario that passes every
+   criterion with the problem still there (BREAKS), or a criterion nobody could check
+   (VAGUE). Each attack is fixed, rebutted with evidence or left standing, and you see
+   every rebuttal, since the session that wrote the use case is not a neutral judge.
+4. It drafts tickets in your project's own format. A use case with a FATAL attack still
+   standing gets no ticket, only an offer of a spike or a question for the map.
+5. Nothing is written to a tracker without your OK. A created ticket marks its ideas 🎫
+   `ticketed`, which takes them off the frontier for good.
+
+The attack step comes from [arena-skill](https://github.com/Jakeschincariol/arena-skill),
+which pits sub-agents against each other in a tournament. Its goal is the opposite of
+`/diverge`'s, one best answer rather than many unusual ones, and it runs every competitor
+on the same model, so only the idea of a hostile pass before committing was taken.
+
 ### Background research, as in wayfinder
 
 Wayfinder fires its research tickets as parallel background agents when it charts the
@@ -158,7 +208,7 @@ handles open questions the same way:
 - The checkers wait for the landscape researchers. In the first test run they didn't, and
   two verdicts were wrong by the time the answers landed: one idea "held" although a
   researcher had meanwhile explained the problem it targeted.
-- Each researcher writes its full report to `research/<question id>.md` and records its
+- Each researcher writes its full report to `research/<question id>-<name>.md` and records its
   findings, new questions and answer on the map itself. You can close the session; the
   map fills in as they finish.
 - Several researchers write to the same map at once. `idea-map` takes a file lock
@@ -180,17 +230,36 @@ about outside skills.
 Each topic gets a folder, `ideas/<slug>/`:
 
 - `map.json` is the source of truth. It changes only through the `idea-map` script.
-- `map.md` is regenerated after every change: a Mermaid mind map, the frontier, every
-  node's details with sources, and the claimed list.
-- `research/<id>.md` holds one full report per research pass, linked from its node.
+- Every change re-renders `map.md`. The other pages are rebuilt from `map.json` by
+  `idea-map render`, which a run calls before it reports and each background researcher
+  calls when it finishes. Rebuilding ~150 idea pages for every recorded finding made
+  researchers queue on the write lock. `map.md` says when the pages were last rendered.
+
+| File | Holds |
+|---|---|
+| `map.md` | One screen: counts, a table of live ideas (verdict, novelty, pitch, link), a mind map of research, explorers and ideas, the frontier, each explorer's drops |
+| `ideas/<id>-<name>.md` | One page per idea: pitch, how it works, what it rests on, the check, its questions, where it came from |
+| `research.md` | Every research pass with its summary and findings |
+| `questions.md` | Open and answered questions in full, with their findings; parked ones one line each |
+| `dead-ends.md`, `claimed.md` | Dead ideas with what killed them; the claimed list, where each entry came from and how often the merge hit it |
+
+- `research/<id>-<name>.md` holds one full report per research pass, linked from its node.
+- `use-cases.md` is written by `converge`.
 - `.map.lock` is the write lock. It's harmless to delete when nothing is running.
+  `.explore/` and `.pool.*` hold a run's explorer files between the explore and the
+  merge, and `merge` deletes them.
+
+A title is a name of at most 60 characters, and the script refuses a longer one. In 1.1.0
+titles were often whole sentences and everything went into one `map.md`: on one 450-node
+map that file was 5,104 lines, with a Mermaid block most editors couldn't render. Findings
+and questions are left out of the mind map and shown as counts on their research node.
+Only `http(s)` links and the map's own reports are clickable; a local source reads as
+`chunkers.py, line 240`.
 
 ```mermaid
 mindmap
   n0((Reduce food waste at home))
-    n1[🔎 Landscape]
-      n2(A sourced finding)
-      n3)❔ n3 Does visible spoilage change behaviour?(
+    n1[🔎 Landscape · 12 findings · 5 questions]
     n4{{🎲 Inversion × mycology}}
       n5[✅ n5 Mould-indicator stickers 🌱]
         n9[🔎 Research: indicator stickers]
@@ -205,12 +274,12 @@ mindmap
 
 | Kind | Shape | Meaning |
 |---|---|---|
-| research | 🔎 square | One research pass, with a summary |
-| finding | rounded | A sourced fact |
-| question | ❔ cloud | **Fog**: a sharp question nothing has settled yet. It sits on the frontier. |
+| research | 🔎 square | One research pass, with its count of findings and questions |
+| finding | on `research.md` | A sourced fact |
+| question | on `questions.md` | **Fog**: a sharp question nothing has settled yet. It sits on the frontier. |
 | lens | 🎲 hexagon | One explorer's random draw and model, and how many of its ideas the merge dropped |
 | control | ⚖️ hexagon | The explorer with no draw, kept for comparison |
-| idea | square | ✅ holds · 🟡 partly known · ❓ unverifiable · ♻️ exists · ❌ false premise · ⏳ unchecked · 🌱 expanded |
+| idea | square | ✅ holds · 🟡 partly known · ❓ unverifiable · ♻️ exists · ❌ false premise · ⏳ unchecked · 🌱 expanded · 🎫 ticketed |
 
 Ideas marked ♻️ or ❌ stay on the map as dead ends, so a later session can see that branch
 was already explored. The **frontier** lists the open ideas (by novelty) and the open
@@ -270,7 +339,8 @@ $$H(X) \;=\; H(X \mid L) \;+\; I(X;L), \qquad I(X;L) \;\le\; H(L).$$
   least two ideas from the domains' own mechanisms, and every word to seed one idea.
 - The ceiling $H(L)$ is set by **where the randomness comes from**. If the model chose its
   own "unusual angle", $L$ would itself be mode-collapsed and $H(L)$ small. That is §3
-  happening again one level up. `shuf` draws uniformly instead:
+  happening again one level up. `idea-map draw` draws uniformly from the OS random source
+instead:
 
 | Draw | Choices | Entropy |
 |---|---|---|
@@ -370,12 +440,28 @@ is written by the session that later judges against it. Sampling plain answers f
 models measures the mode across the models that also do the exploring. The share of each
 explorer's ideas the list filters out is recorded on its lens node.
 
+The baselines answer twice. The **prior** pass runs before research. The **informed**
+pass gets the same findings the explorers get, but never the existing solutions. Without
+it, an idea that merely follows from a finding counts as new, though any model handed the
+finding would have said it. Each claimed entry records which pass it came from and how
+often the merge dropped an idea for rewording it, so `stats` shows whether the second pass
+earns its three agents.
+
+**The merge is blind.** The session that ran the explorers knows which one was the
+control, so if it decided what is claimed or duplicate it could favour the draw without
+meaning to. Instead `idea-map pool` shuffles every explorer's ideas under anonymous ids,
+strips the lens, draw and model, and a separate merger agent decides. The session never
+reads the ideas before the merge: explorers write them to files and reply with one line.
+
 ### 4.6 The control: testing the draw inside every run
 
 The levers above argue the draw *should* help. A control explorer checks whether it *did*.
 It gets the same frame, research, model (opus) and method as the drawn explorers, and runs
-blind with them, but has no lens, domains or words. Only the draw differs, so differences
-between the control and the drawn explorers are attributable to the draw:
+blind with them, but has no lens, domains or words. Drawn explorers rotate through three
+models, though, so `stats` adds a **matched** row: only the drawn explorers on the
+control's model. Between the control and that row only the draw differs, so the
+differences are attributable to the draw. With five explorers only two are on opus, so
+the row warns when it rests on fewer than three; pool maps to read it.
 
 - **Claimed share.** The draw is meant to pull explorers off the mode. If drawn explorers
   land in the claimed list as often as the control, it didn't.
@@ -411,6 +497,13 @@ anecdote; the pooled table across topics is the evidence.
 - **Strange is not the same as good.** Novelty and viability are scored separately because
   they trade off [1, 9]. Si et al.'s follow-up found that LLM ideas rated novel lost more
   of their score than human ideas once they were actually carried out [17].
+- **Converge hasn't been through a real run yet.** The use cases, attacks and ticket
+  drafts are covered by the script's tests and nothing more. The blind merge and the
+  explorers' files are new in 1.2.0 too.
+- **Novelty is still a judgement.** The checker scores it against an anchored scale (a
+  definition per score, based on what its searches found). Before that, on one large map,
+  99 of 113 scored ideas got a 2 or a 3. Anchors make scores comparable; they don't make
+  them measurements.
 - **Disputed foundations.** Hong–Page [12, 12a] and the size of the inter-model hivemind
   effect [6, 7] are contested. They are used here as supporting models, not as load-bearing
   facts.
@@ -438,20 +531,24 @@ with no worse a share of `holds` verdicts.
 
 ```
 skills/diverge/
-  SKILL.md              the procedure: chart, expand, explore a node
-  idea-map              the map's only writer; JSON on stdin, file-locked, renders map.md;
-                        `stats` compares control and drawn explorers; `fog` lists
-                        the questions due a researcher
-  baseline-prompt.md    baseline: a plain request for ideas, sampled to build the mode
+  SKILL.md              the procedure: chart, expand, explore a node, converge
+  idea-map              the map's only writer; JSON on stdin, file-locked, renders the
+                        pages; `draw` the explorers, `pool` and `merge` blind, `stats`
+                        control vs drawn vs matched, `fog`, `unchecked`, `ready`
+  baseline-prompt.md    baseline: a plain request for ideas, prior or informed
   research-prompt.md    researcher: report file, findings, existing solutions, open
                         questions; records its own result when run in the background
-  explorer-prompt.md    explorer: the draw, tail sampling, the idea format; the control's
+  explorer-prompt.md    explorer: the draw, tail sampling, the idea file; the control's
                         changes
+  merger-prompt.md      blind merger: claimed or not, same or not, as JSON
   checker-prompt.md     checker: assumptions, prior art (two searches minimum),
-                        viability, verdict; given what research settled
+                        viability, verdict, anchored novelty; records on the map
+  attacker-prompt.md    attacker: WRONG, MISSING, BREAKS, VAGUE against one use case
   lenses.txt            60 lenses       ┐
-  domains.txt           199 domains     ├ drawn with shuf
+  domains.txt           199 domains     ├ drawn by idea-map draw
   words.txt             479 seed words  ┘
+agents/
+  diverge-thinker.md    baselines, explorers, merger: Read and Write only
 ```
 
 ### Extending the lists
@@ -472,8 +569,8 @@ from your own life, work and reading break those habits better than more of the 
 A duplicate line counts twice in the draw, so check after editing:
 `sort lenses.txt | uniq -d`.
 
-`tests/idea_map/` covers the script's refusals, rendering and concurrent writers,
-and `scripts/verify-plugin.sh` runs them.
+`tests/idea_map/` covers the script's refusals, rendering, the draw, the blind pool and
+merge, and concurrent writers, and `scripts/verify-plugin.sh` runs them.
 
 ## 8. References
 
