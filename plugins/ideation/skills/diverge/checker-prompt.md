@@ -27,12 +27,13 @@ an answered question, the question then its answer}
 
 ## The ideas
 
-{this batch only, each with its id and its Idea / Assumes lines}
+Run `python3 {idea-map path} show {map dir} <id>` for each of these ids to read the idea,
+its pitch, how it works and what it assumes: {ids of this batch}.
 
 ## For every idea
 
-1. **Assumptions.** Verify each line under *Assumes*, and any factual claim inside the
-   idea itself. Use web search for anything you are not certain of; cite the source.
+1. **Assumptions.** Verify each line under `assumes`, and any factual claim in the pitch
+   or the mechanism. Use web search for anything you are not certain of; cite the source.
 2. **Prior art.** Search for the idea itself under at least two different phrasings, more
    when the first ones turn up something near. If it already exists as a product, paper,
    project or common practice, link it. Count every search you ran for the idea.
@@ -52,19 +53,41 @@ Give each idea exactly one:
 - **unverifiable** — the deciding fact cannot be established either way; say what would
   settle it.
 
+## Novelty
+
+Score each idea from what your prior-art searches found, on this scale:
+
+| Score | Meaning |
+|---|---|
+| 5 | The searches found nothing that does this, in any field. |
+| 4 | Only distant relatives: the same mechanism used elsewhere for another goal, or the same goal reached another way. |
+| 3 | A close relative exists, but this differs in a way that changes what you'd build. |
+| 2 | A close relative covers most of it; what's new is a variation its makers could add without rethinking it. |
+| 1 | The same thing exists with a cosmetic difference. The same thing outright gets the verdict `exists`. |
+
+A 3 is not a safe default: pick the line whose words match what you found. `holds`
+usually goes with 4 or 5 and `partly-known` with 2 or 3. Where yours don't, say why in
+the evidence.
+
+## Record it yourself
+
+Write each result on the map through the script, never by editing `map.json`: other
+agents write to it at the same time, and the script holds a lock. Each call takes JSON on
+stdin.
+
+1. `python3 {idea-map path} update {map dir} <id>` with
+   `{"verdict", "novelty": <whole number 1–5>, "viability", "evidence", "searches": <count>,
+   "sources": [{"title", "url"}]}`. Evidence is plain text, with the links in `sources`.
+2. For an idea that raises a sharp question you could not settle,
+   `python3 {idea-map path} add {map dir}` with
+   `[{"kind": "question", "title": <the question as a name, at most 60 characters>,
+   "text": <the full question and what would settle it>, "parent": <id>,
+   "status": "open" | "parked"}]`: `open` when the verdict is `holds`, `partly-known` or
+   `unverifiable`, and `parked` when it is `exists` or `false-premise`.
+
+The script refuses a bad value with a message saying why. Fix it and run the call again.
+
 ## Return
 
-One block per idea, in the order given:
-
-```
-### {id} {title}
-Verdict: {one of the five}
-Evidence: {what you checked, with links}
-Viability: {one line}
-Novelty: {1–5, where 5 means nothing close exists}
-Searches: {how many searches you ran for this idea}
-Sources: {each link you relied on, one per line as [title](url)}
-Open question: {optional — a sharp question this idea raises that you could not settle}
-```
-
-Every idea gets a block. Nothing before or after the blocks.
+When every idea in the batch is recorded, reply with one line per idea and nothing else:
+`{id} {verdict} {novelty}`.

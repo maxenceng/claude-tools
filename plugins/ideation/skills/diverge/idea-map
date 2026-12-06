@@ -1,31 +1,59 @@
 #!/usr/bin/env python3
-"""Keep a /diverge idea map: map.json is the source of truth, map.md is rendered from it.
+"""Keep a /diverge idea map: map.json is the source of truth, every page is rendered from it.
 
-Every change to a map goes through this script, and every change re-renders map.md, so
-the Mermaid view can never drift from the data. Rich input arrives as JSON on stdin so
-long text needs no shell quoting.
+Every change to a map goes through this script. Every change re-renders map.md; the other
+pages (ideas/, research.md, questions.md, dead-ends.md, claimed.md) are rebuilt by
+`render`, which a run calls before it reports. Rich input arrives as JSON on stdin so long text needs
+no shell quoting.
 
-  idea-map init DIR            stdin {"topic", "frame"}            create a map
-  idea-map add DIR             stdin [node, ...]                   add nodes, print {ref: id}
-  idea-map update DIR ID       stdin {field: value, ...}           merge fields into a node
-  idea-map mode DIR            stdin ["obvious idea", ...]         claim mode ideas
-  idea-map show DIR [ID]       summary, or one node with its path and children
-  idea-map frontier DIR        open ideas and open questions, best first
-  idea-map fog DIR [N]         up to N (default 6) questions due a researcher, oldest first
-  idea-map list [ROOT]         maps under ROOT (default ./ideas)
-  idea-map render DIR          re-render map.md
-  idea-map stats DIR [DIR...]  control vs drawn explorers, per map and pooled
+  idea-map init DIR              stdin {"topic", "frame"}          create a map
+  idea-map add DIR               stdin [node, ...]                 add nodes, print {ref: id}
+  idea-map update DIR ID         stdin {field: value, ...}         merge fields into a node
+  idea-map mode DIR [FROM]       stdin ["obvious idea", ...]       claim mode ideas; FROM is
+                                 prior | informed | research (default) | user
+  idea-map draw DIR PARENT N ROUND                                 add N drawn lenses + the control
+  idea-map pool DIR [-]          blind pool for the merger, from the explorer files,
+                                 or with `-` from stdin {lens id: [idea, ...]}
+  idea-map merge DIR             stdin {"claimed": {x: c}, "same": [[x, ...]]}
+  idea-map unchecked DIR         live ideas with no verdict yet
+  idea-map ready DIR             ideas ready to converge, best first
+  idea-map report-path DIR ID    where the research report for node ID goes
+  idea-map show DIR [ID]         summary, or one node with its path and children
+  idea-map frontier DIR          open ideas and open questions, best first
+  idea-map fog DIR [N]           up to N (default 6) questions due a researcher, oldest first
+  idea-map list [ROOT]           maps under ROOT (default ./ideas)
+  idea-map render DIR            rebuild every page from map.json
+  idea-map stats DIR [DIR...]    control vs drawn explorers, per map and pooled
 
-Writers hold an exclusive lock on DIR/.map.lock, so background research agents can record
-their results into the same map at once without losing each other's writes.
+Writers hold an exclusive lock on DIR/.map.lock, so background agents can record their
+results into the same map at once without losing each other's writes.
 
-A node in `add` is {"kind", "title", "parent", ...fields}. `parent` is an existing id or
-the "ref" of a node earlier in the same batch, so a whole branch is added in one call.
-An idea's `also_from` lists lens ids (or refs from the same batch) the same way.
+A node in `add` is {"kind", "title", "parent", ...fields}. A title is a name of at most 60
+characters; the full statement goes in `text` (findings, questions), `pitch` and `how`
+(ideas) or `summary` (research). `parent` is an existing id or the "ref" of a node earlier
+in the same batch, so a whole branch is added in one call. An idea's `also_from` lists lens
+ids (or refs from the same batch) the same way.
 
-A lens node marked `"control": true` is the explorer that got no draw. After the merge,
-each lens records `"dropped": {"claimed": n, "duplicate": n}`, and `stats` compares the
-control with the drawn explorers.
+`draw` samples from the OS random source: no shell tool and no model picks the draw. It adds
+one lens node per drawn explorer, models round-robin from opus, plus the control (no draw,
+on opus), and prints each with the file its explorer writes to: DIR/.explore/<lens id>.md.
+
+An explorer's file holds one block per idea:
+
+  ### {name, at most 60 characters}
+  Pitch: {what it is and who it helps}
+  How: {the mechanism}
+  From: {what led there}
+  Probability: {e.g. 4%}
+  Assumes: {one claim per line}
+
+A value may run over several lines. `pool` reads the files of every lens not yet merged,
+strips lens, draw and model, shuffles the ideas under anonymous ids (x01...) and writes
+DIR/.pool.md for the merger, next to the claimed list (c1... for the mode, node ids for
+ideas already on the map). It prints only counts. `merge` takes the merger's answer, places
+the ideas under their lenses with `also_from`, records each lens's `dropped` counts and how
+often each claimed entry was hit, marks lenses with no file as failed, and deletes the files
+it pooled.
 
 A question is due a researcher when it is open, has no report yet, and does not hang off a
 dead idea. Questions that background researchers raise arrive `parked`: they stay on the
@@ -36,14 +64,23 @@ import datetime
 import fcntl
 import json
 import os
+import random
 import re
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = {"research", "finding", "lens", "idea", "question"}
-STATUSES = {"open", "expanded", "dead", "parked", "resolved"}
+STATUSES = {"open", "expanded", "dead", "parked", "resolved", "ticketed"}
 VERDICTS = {"holds", "partly-known", "exists", "false-premise", "unverifiable"}
 CLOSING_VERDICTS = {"exists", "false-premise"}
+READY_VERDICTS = ("holds", "partly-known")
 OPEN_BY_DEFAULT = {"idea", "question"}
+MODE_FROM = {"prior", "informed", "research", "user"}
+MODELS = ("opus", "sonnet", "haiku")
+CONTROL_MODEL = "opus"
+TITLE_MAX = 60
+EXPLORE = ".explore"
+IDEA_FIELDS = ("pitch", "how", "from", "probability", "assumes")
 
 VERDICT_ICON = {
     None: "⏳",
@@ -81,7 +118,10 @@ def load(d):
     if not os.path.isfile(p):
         raise MapError(f"no map at {p}")
     with open(p, encoding="utf-8") as f:
-        return json.load(f)
+        m = json.load(f)
+    # Maps from 1.1.0 kept the claimed list as bare strings.
+    m["mode"] = [{"text": e, "from": None} if isinstance(e, str) else e for e in m.get("mode", [])]
+    return m
 
 
 @contextlib.contextmanager
@@ -103,7 +143,10 @@ def save(d, m):
         json.dump(m, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, map_path(d))
-    render(d, m)
+    # Only map.md is kept current on every write. The other pages are rebuilt by
+    # `idea-map render`: rebuilding ~150 idea pages per recorded finding made every
+    # background researcher wait on the lock for work nobody reads mid-run.
+    write_if_changed(os.path.join(d, "map.md"), render_map(m))
 
 
 def now():
@@ -117,23 +160,53 @@ def next_id(m):
     return nid
 
 
+def nid_key(nid):
+    return int(nid[1:])
+
+
+def is_count(v, low=0):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= low
+
+
+def check_title(title):
+    if not isinstance(title, str) or not title.strip():
+        raise MapError("every node needs a title")
+    if len(title.strip()) > TITLE_MAX:
+        raise MapError(f"title '{title[:40]}…' is {len(title.strip())} characters; a title is a name of at most "
+                       f"{TITLE_MAX}, and the full statement goes in text, pitch or summary")
+
+
+def validate_changed(changed):
+    """Checks on the fields being written now, so older maps stay editable."""
+    if "title" in changed:
+        check_title(changed["title"])
+    if "novelty" in changed and changed["novelty"] is not None and not (
+            is_count(changed["novelty"], 1) and changed["novelty"] <= 5):
+        raise MapError("novelty is a whole number from 1 to 5")
+
+
 def validate_fields(node):
+    kind = node.get("kind")
     if "control" in node and not isinstance(node["control"], bool):
         raise MapError("control is true or false")
-    if node.get("kind") != "lens" and ("control" in node or "dropped" in node):
-        raise MapError("only a lens takes control or dropped")
-    if "searches" in node and (not isinstance(node["searches"], int) or isinstance(node["searches"], bool)
-                               or node["searches"] < 0):
+    if kind != "lens" and any(k in node for k in ("control", "dropped", "failed")):
+        raise MapError("only a lens takes control, dropped or failed")
+    if kind != "idea" and any(k in node for k in ("ticket", "pitch", "how")):
+        raise MapError("only an idea takes pitch, how or ticket")
+    if "searches" in node and not is_count(node["searches"]):
         raise MapError("searches is a count of 0 or more")
     if "dropped" in node:
         dropped = node["dropped"]
         if (not isinstance(dropped, dict) or set(dropped) - {"claimed", "duplicate"}
-                or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in dropped.values())):
+                or not all(is_count(v) for v in dropped.values())):
             raise MapError('dropped is {"claimed": n, "duplicate": n} with counts of 0 or more')
     if "status" in node and node["status"] not in STATUSES:
         raise MapError(f"status '{node['status']}' is not one of {sorted(STATUSES)}")
-    if node.get("verdict") is not None and node.get("kind") != "idea":
-        raise MapError(f"only ideas take a verdict; a {node.get('kind')} is resolved with status and answer")
+    if node.get("status") == "ticketed":
+        if kind != "idea" or not node.get("ticket"):
+            raise MapError('only an idea is ticketed, and it needs its "ticket" key')
+    if node.get("verdict") is not None and kind != "idea":
+        raise MapError(f"only ideas take a verdict; a {kind} is resolved with status and answer")
     if node.get("verdict") is not None and node["verdict"] not in VERDICTS:
         raise MapError(f"verdict '{node['verdict']}' is not one of {sorted(VERDICTS)}")
     if node.get("verdict") in CLOSING_VERDICTS and node.get("status") in (None, "open"):
@@ -162,23 +235,20 @@ def cmd_init(d):
     print(d)
 
 
-def cmd_add(d):
-    m = load(d)
-    batch = read_stdin_json()
-    if isinstance(batch, dict):
-        batch = [batch]
-    if not isinstance(batch, list):
-        raise MapError("add needs a JSON node or list of nodes on stdin")
+def stage_nodes(m, batch):
+    """Validate a batch and give it ids; nothing touches the map until all of it is valid."""
     refs = {}
     staged = {}
     for raw in batch:
+        if not isinstance(raw, dict):
+            raise MapError("each node is a JSON object")
         node = dict(raw)
         ref = node.pop("ref", None)
         kind = node.get("kind")
         if kind not in KINDS:
             raise MapError(f"kind '{kind}' is not one of {sorted(KINDS)}")
-        if not node.get("title"):
-            raise MapError("every node needs a title")
+        check_title(node.get("title"))
+        validate_changed(node)
         parent = node.get("parent")
         parent = refs.get(parent, parent)
         if parent not in m["nodes"] and parent not in staged:
@@ -204,7 +274,17 @@ def cmd_add(d):
             if ref in refs:
                 raise MapError(f"ref '{ref}' used twice in one batch")
             refs[ref] = nid
-    # Nothing is written unless the whole batch is valid.
+    return refs, staged
+
+
+def cmd_add(d):
+    m = load(d)
+    batch = read_stdin_json()
+    if isinstance(batch, dict):
+        batch = [batch]
+    if not isinstance(batch, list):
+        raise MapError("add needs a JSON node or list of nodes on stdin")
+    refs, staged = stage_nodes(m, batch)
     m["nodes"].update(staged)
     save(d, m)
     print(json.dumps(refs or list(staged), ensure_ascii=False))
@@ -220,6 +300,7 @@ def cmd_update(d, nid):
     for key in ("kind", "parent"):
         if key in patch:
             raise MapError(f"'{key}' cannot change; add a new node instead")
+    validate_changed(patch)
     node = dict(m["nodes"][nid])
     node.update(patch)
     validate_fields(node)
@@ -228,19 +309,288 @@ def cmd_update(d, nid):
     print(nid)
 
 
-def cmd_mode(d):
+def cmd_mode(d, source="research"):
+    if source not in MODE_FROM:
+        raise MapError(f"mode FROM is one of {sorted(MODE_FROM)}")
     m = load(d)
     items = read_stdin_json()
     if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
         raise MapError("mode needs a JSON list of strings on stdin")
-    seen = {i.strip().lower() for i in m["mode"]}
+    seen = {e["text"].strip().lower() for e in m["mode"]}
     for item in items:
-        if item.strip().lower() not in seen:
-            m["mode"].append(item.strip())
+        if item.strip() and item.strip().lower() not in seen:
+            m["mode"].append({"text": item.strip(), "from": source})
             seen.add(item.strip().lower())
     save(d, m)
     print(len(m["mode"]))
 
+
+def read_list(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+
+
+def explore_path(d, lid):
+    return os.path.join(d, EXPLORE, f"{lid}.md")
+
+
+def cmd_draw(d, parent, n, round_):
+    if not n.isdigit() or not 1 <= int(n) <= 10:
+        raise MapError("draw takes a count of explorers from 1 to 10")
+    if not round_.isdigit():
+        raise MapError("draw takes the round as a whole number")
+    n, round_ = int(n), int(round_)
+    m = load(d)
+    if parent not in m["nodes"] or m["nodes"][parent]["kind"] not in ("root", "idea"):
+        raise MapError(f"draw grows from the root or an idea, and {parent} is neither")
+    rng = random.SystemRandom()
+    lenses = rng.sample(read_list("lenses.txt"), n)
+    domains = rng.sample(read_list("domains.txt"), n * 2)
+    words = rng.sample(read_list("words.txt"), n * 3)
+    batch = []
+    for i in range(n):
+        name = lenses[i].split(":")[0].strip()[:TITLE_MAX - 20]
+        title = f"{name} × {domains[2 * i]}"
+        batch.append({"kind": "lens", "title": title[:TITLE_MAX], "parent": parent, "lens": lenses[i],
+                      "domains": domains[2 * i:2 * i + 2], "words": words[3 * i:3 * i + 3],
+                      "model": MODELS[i % len(MODELS)], "round": round_})
+    batch.append({"kind": "lens", "title": "Control (no draw)", "parent": parent, "control": True,
+                  "model": CONTROL_MODEL, "round": round_})
+    _, staged = stage_nodes(m, batch)
+    m["nodes"].update(staged)
+    save(d, m)
+    os.makedirs(os.path.join(d, EXPLORE), exist_ok=True)
+    out = []
+    for lid, v in staged.items():
+        entry = {"id": lid, "model": v["model"], "file": os.path.abspath(explore_path(d, lid))}
+        if v.get("control"):
+            entry["control"] = True
+        else:
+            entry.update(lens=v["lens"], domains=v["domains"], words=v["words"])
+        out.append(entry)
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+
+
+# --- blind pool and merge --------------------------------------------------------------
+
+FIELD_LINE = re.compile(r"^(Pitch|How|From|Probability|Assumes):\s*(.*)$")
+
+
+def parse_explorer(text, where):
+    """Parse an explorer's file into ideas; refuse with the file and line on anything odd."""
+    ideas = []
+    cur = None
+    field = None
+    for no, line in enumerate(text.splitlines(), 1):
+        if line.startswith("### "):
+            cur = {"name": line[4:].strip()}
+            if not cur["name"]:
+                raise MapError(f"{where} line {no}: an idea with no name")
+            if len(cur["name"]) > TITLE_MAX:
+                raise MapError(f"{where} line {no}: name is {len(cur['name'])} characters, over {TITLE_MAX}")
+            ideas.append(cur)
+            field = None
+            continue
+        hit = FIELD_LINE.match(line)
+        if hit:
+            if cur is None:
+                raise MapError(f"{where} line {no}: a field before any ### name")
+            field = hit.group(1).lower()
+            if field in cur:
+                raise MapError(f"{where} line {no}: {hit.group(1)} given twice for '{cur['name']}'")
+            cur[field] = hit.group(2).strip()
+            continue
+        if not line.strip():
+            continue
+        if cur is None or field is None:
+            raise MapError(f"{where} line {no}: text outside any field")
+        cur[field] = (cur[field] + "\n" + line.strip()).strip()
+    if not ideas:
+        raise MapError(f"{where}: no ideas in it")
+    for idea in ideas:
+        missing = [f for f in ("pitch", "how") if not idea.get(f)]
+        if missing:
+            raise MapError(f"{where}: '{idea['name']}' has no {' or '.join(missing)}")
+        assumes = idea.get("assumes", "")
+        idea["assumes"] = [re.sub(r"^[-*•]\s*", "", a).strip() for a in assumes.splitlines() if a.strip()]
+    return ideas
+
+
+def unmerged_lenses(m):
+    return sorted((k for k, v in m["nodes"].items()
+                   if v["kind"] == "lens" and "dropped" not in v and not v.get("failed")), key=nid_key)
+
+
+def claimed_list(m):
+    """The mode as c1..., and every idea already on the map under its own id."""
+    out = [(f"c{i}", e["text"]) for i, e in enumerate(m["mode"], 1)]
+    for k, v in sorted(m["nodes"].items(), key=lambda kv: nid_key(kv[0])):
+        if v["kind"] == "idea":
+            out.append((k, v["title"] + (": " + v["pitch"] if v.get("pitch") else
+                                         ": " + v["idea"] if v.get("idea") else "")))
+    return out
+
+
+def one_para(text):
+    return " ".join(str(text).split())
+
+
+def cmd_pool(d, from_stdin=False):
+    m = load(d)
+    expected = unmerged_lenses(m)
+    if not expected:
+        raise MapError("no lens is waiting to be merged")
+    # stdin only on request: an agent's shell leaves stdin open, and reading it would hang.
+    given = None
+    if from_stdin:
+        given = read_stdin_json()
+        if not isinstance(given, dict):
+            raise MapError("pool - takes {lens id: [idea, ...]} on stdin")
+    pooled, failed = {}, {}
+    for lid in expected:
+        try:
+            if given is not None:
+                if lid not in given:
+                    raise MapError("not in the input")
+                ideas = []
+                for i, raw_idea in enumerate(given[lid]):
+                    block = f"### {raw_idea.get('name', '')}\n" + "\n".join(
+                        f"{f.capitalize()}: " + ("\n".join(raw_idea[f]) if isinstance(raw_idea.get(f), list)
+                                                 else str(raw_idea[f]))
+                        for f in IDEA_FIELDS if raw_idea.get(f) is not None)
+                    ideas += parse_explorer(block, f"stdin {lid} idea {i + 1}")
+            else:
+                p = explore_path(d, lid)
+                if not os.path.isfile(p):
+                    raise MapError(f"no file {os.path.join(EXPLORE, lid + '.md')}")
+                with open(p, encoding="utf-8") as f:
+                    ideas = parse_explorer(f.read(), os.path.join(EXPLORE, lid + ".md"))
+            pooled[lid] = ideas
+        except MapError as e:
+            failed[lid] = str(e)
+    if not pooled:
+        for lid, why in failed.items():
+            print(f"{lid}\tfailed\t{why}")
+        raise MapError("no explorer returned anything to pool")
+    flat = [(lid, idea) for lid, ideas in pooled.items() for idea in ideas]
+    random.SystemRandom().shuffle(flat)
+    width = max(2, len(str(len(flat))))
+    anon = {f"x{i:0{width}d}": {"lens": lid, **idea} for i, (lid, idea) in enumerate(flat, 1)}
+    claimed = claimed_list(m)
+    with open(os.path.join(d, ".pool.json"), "w", encoding="utf-8") as f:
+        json.dump({"ideas": anon, "claimed": [c for c, _ in claimed], "failed": failed},
+                  f, indent=2, ensure_ascii=False)
+    lines = [f"# Pool: {one_para(m['topic'])}", "", one_para(m.get("frame", "")), "",
+             "## Claimed", ""]
+    lines += [f"- {c}: {one_para(t)}" for c, t in claimed] or ["(none)"]
+    lines += ["", "## Ideas", ""]
+    for x, v in anon.items():
+        lines += [f"### {x} {one_para(v['name'])}", f"Pitch: {one_para(v['pitch'])}", f"How: {one_para(v['how'])}", ""]
+    pool_md = os.path.join(d, ".pool.md")
+    with open(pool_md, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    for lid in expected:
+        if lid in pooled:
+            print(f"{lid}\t{len(pooled[lid])} ideas")
+        else:
+            print(f"{lid}\tfailed\t{failed[lid]}")
+    print(f"pool\t{len(anon)} ideas, {len(claimed)} claimed entries\t{os.path.abspath(pool_md)}")
+
+
+def cmd_merge(d):
+    pool_json = os.path.join(d, ".pool.json")
+    if not os.path.isfile(pool_json):
+        raise MapError("no pool to merge; run idea-map pool first")
+    with open(pool_json, encoding="utf-8") as f:
+        pool = json.load(f)
+    ideas, claimed_ids = pool["ideas"], set(pool["claimed"])
+    answer = read_stdin_json()
+    if not isinstance(answer, dict) or set(answer) - {"claimed", "same"}:
+        raise MapError('merge needs {"claimed": {x: c}, "same": [[x, ...]]} on stdin')
+    claimed = answer.get("claimed") or {}
+    same = answer.get("same") or []
+    if not isinstance(claimed, dict) or not isinstance(same, list):
+        raise MapError('claimed is an object {x: c} and same is a list of lists of x ids')
+    for x, c in claimed.items():
+        if x not in ideas:
+            raise MapError(f"claimed names {x}, which is not in the pool")
+        if c not in claimed_ids:
+            raise MapError(f"{x} is claimed by {c}, which is not on the claimed list")
+    seen = set()
+    groups = []
+    for g in same:
+        if not isinstance(g, list) or not g:
+            raise MapError("each entry of same is a non-empty list of x ids")
+        for x in g:
+            if x not in ideas:
+                raise MapError(f"same names {x}, which is not in the pool")
+            if x in seen:
+                raise MapError(f"{x} is in two groups of same")
+            seen.add(x)
+        groups.append(list(g))
+    groups += [[x] for x in ideas if x not in seen]
+
+    m = load(d)
+    nodes = m["nodes"]
+    pooled_lenses = sorted({v["lens"] for v in ideas.values()}, key=nid_key)
+    for lid in pooled_lenses:
+        if lid not in nodes or nodes[lid]["kind"] != "lens" or "dropped" in nodes[lid]:
+            raise MapError(f"lens {lid} is gone or already merged; run idea-map pool again")
+    dropped = {lid: {"claimed": 0, "duplicate": 0} for lid in pooled_lenses}
+    hits = {}
+    batch = []
+    for g in groups:
+        hit = [claimed[x] for x in g if x in claimed]
+        if hit:
+            for x in g:
+                dropped[ideas[x]["lens"]]["claimed"] += 1
+            for c in set(hit):
+                hits[c] = hits.get(c, 0) + 1
+            continue
+        drawn = [x for x in g if not nodes[ideas[x]["lens"]].get("control")]
+        keeper = (drawn or g)[0]
+        klens = ideas[keeper]["lens"]
+        for x in g:
+            if x != keeper:
+                dropped[ideas[x]["lens"]]["duplicate"] += 1
+        also = sorted({ideas[x]["lens"] for x in g} - {klens}, key=nid_key)
+        k = ideas[keeper]
+        node = {"kind": "idea", "title": k["name"], "parent": klens, "pitch": k["pitch"], "how": k["how"],
+                "assumes": k.get("assumes", [])}
+        for f in ("from", "probability"):
+            if k.get(f):
+                node[f] = k[f]
+        if also:
+            node["also_from"] = also
+        batch.append(node)
+    _, staged = stage_nodes(m, batch)
+    nodes.update(staged)
+    for lid, counts in dropped.items():
+        nodes[lid]["dropped"] = counts
+    for lid in pool.get("failed", {}):
+        if lid in nodes and "dropped" not in nodes[lid]:
+            nodes[lid]["failed"] = True
+    for i, e in enumerate(m["mode"], 1):
+        if f"c{i}" in hits:
+            e["hits"] = e.get("hits", 0) + hits[f"c{i}"]
+    m["map_hits"] = m.get("map_hits", 0) + sum(n for c, n in hits.items() if not c.startswith("c"))
+    save(d, m)
+    for lid in pooled_lenses + list(pool.get("failed", {})):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(explore_path(d, lid))
+    for name in (".pool.json", ".pool.md"):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(d, name))
+    for lid in pooled_lenses:
+        c = dropped[lid]
+        kept = sum(1 for v in staged.values() if v["parent"] == lid)
+        print(f"{lid}\tkept {kept}\tclaimed {c['claimed']}\tduplicate {c['duplicate']}")
+    for lid in pool.get("failed", {}):
+        print(f"{lid}\tfailed")
+    print("new ideas: " + " ".join(sorted(staged, key=nid_key)))
+
+
+# --- reading ---------------------------------------------------------------------------
 
 def children(m, nid):
     return [k for k, v in m["nodes"].items() if v.get("parent") == nid]
@@ -257,7 +607,7 @@ def path_of(m, nid):
 def frontier(m):
     def score(item):
         nid, node = item
-        return (node["kind"] != "idea", -(node.get("novelty") or 0), int(nid[1:]))
+        return (node["kind"] != "idea", -(node.get("novelty") or 0), nid_key(nid))
     open_nodes = [
         (k, v) for k, v in m["nodes"].items()
         if v["kind"] in OPEN_BY_DEFAULT and v.get("status") == "open"
@@ -275,7 +625,22 @@ def due(m):
         if parent.get("kind") == "idea" and parent.get("status") == "dead":
             continue
         out.append(k)
-    return sorted(out, key=lambda x: int(x[1:]))
+    return sorted(out, key=nid_key)
+
+
+def ready(m):
+    """Ideas that hold up and have nothing left open directly under them."""
+    out = []
+    for k, v in m["nodes"].items():
+        if (v["kind"] != "idea" or v.get("verdict") not in READY_VERDICTS
+                or v.get("status") not in ("open", "expanded") or v.get("ticket")):
+            continue
+        if any(m["nodes"][c]["kind"] == "question" and m["nodes"][c].get("status") == "open"
+               for c in children(m, k)):
+            continue
+        out.append(k)
+    return sorted(out, key=lambda k: (READY_VERDICTS.index(m["nodes"][k]["verdict"]),
+                                      -(m["nodes"][k].get("novelty") or 0), nid_key(k)))
 
 
 def cmd_fog(d, limit="6"):
@@ -286,8 +651,38 @@ def cmd_fog(d, limit="6"):
         print(f"{k}\t{m['nodes'][k]['title']}")
 
 
+def cmd_unchecked(d):
+    m = load(d)
+    for k, v in sorted(m["nodes"].items(), key=lambda kv: nid_key(kv[0])):
+        if v["kind"] == "idea" and not v.get("verdict") and v.get("status") != "dead":
+            print(f"{k}\t{v['title']}")
+
+
+def cmd_ready(d):
+    m = load(d)
+    for k in ready(m):
+        v = m["nodes"][k]
+        print(f"{k}\t{v['verdict']}\tnovelty {v.get('novelty', '–')}\t{v['title']}")
+
+
+def slug(text, limit=40):
+    s = re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
+    return s[:limit].rstrip("-") or "node"
+
+
+def cmd_report_path(d, nid):
+    m = load(d)
+    if nid not in m["nodes"]:
+        raise MapError(f"no node {nid}")
+    print(f"research/{nid}-{slug(m['nodes'][nid]['title'])}.md")
+
+
 def one_line(node):
-    bits = [VERDICT_ICON.get(node.get("verdict")) if node["kind"] == "idea" else "❔", node["title"]]
+    if node["kind"] == "idea":
+        icon = "🎫" if node.get("status") == "ticketed" else VERDICT_ICON.get(node.get("verdict"))
+    else:
+        icon = "❔"
+    bits = [icon, node["title"]]
     if node.get("novelty"):
         bits.append(f"(novelty {node['novelty']})")
     return " ".join(bits)
@@ -303,6 +698,7 @@ def cmd_show(d, nid=None):
         print(f"frame: {m['frame']}")
         print("nodes: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
         print(f"mode: {len(m['mode'])} claimed")
+        print(f"ready to converge: {len(ready(m))}")
         print("frontier:")
         for k, v in frontier(m):
             print(f"  {k} {one_line(v)}")
@@ -333,7 +729,8 @@ def cmd_list(root):
         d = os.path.join(root, name)
         if os.path.isfile(map_path(d)):
             m = load(d)
-            print(f"{d}\t{len(m['nodes'])} nodes\t{len(frontier(m))} on the frontier\t{m['topic']}")
+            print(f"{d}\t{len(m['nodes'])} nodes\t{len(frontier(m))} on the frontier\t"
+                  f"{len(ready(m))} ready\t{m['topic']}")
             found = True
     if not found:
         print(f"no maps under {root}")
@@ -348,128 +745,400 @@ def label(text, limit=48):
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def shape(nid, node):
+def counts_under(m, nid):
+    kids = [m["nodes"][c] for c in children(m, nid)]
+    return (sum(1 for v in kids if v["kind"] == "finding"),
+            sum(1 for v in kids if v["kind"] == "question"))
+
+
+def shape(m, nid):
+    node = m["nodes"][nid]
     kind = node["kind"]
     t = label(node["title"])
     if kind == "root":
         return f"{nid}(({t}))"
     if kind == "research":
-        return f"{nid}[🔎 {t}]"
-    if kind == "finding":
-        return f"{nid}({t})"
+        f, q = counts_under(m, nid)
+        return f"{nid}[🔎 {label(node['title'], 30)} · {f} findings · {q} questions]"
     if kind == "lens":
         icon = "⚖️" if node.get("control") else "🎲"
         return f"{nid}{{{{{icon} {t}}}}}"
-    if kind == "question":
-        icon = "✔️" if node.get("status") == "resolved" else "❔"
-        return f"{nid})"+f"{icon} {nid} {t}"+"("
-    icon = VERDICT_ICON.get(node.get("verdict"), "⏳")
+    if node.get("status") == "ticketed":
+        icon = "🎫"
+    else:
+        icon = VERDICT_ICON.get(node.get("verdict"), "⏳")
     grown = " 🌱" if node.get("status") == "expanded" else ""
     return f"{nid}[{icon} {nid} {t}{grown}]"
 
 
-def walk(m, nid, depth=0):
+MINDMAP_KINDS = {"root", "research", "lens", "idea"}
+
+
+def walk(m, nid, depth=0, kinds=None):
     yield nid, depth
-    for k in sorted(children(m, nid), key=lambda x: int(x[1:])):
-        yield from walk(m, k, depth + 1)
+    for k in sorted(children(m, nid), key=nid_key):
+        if kinds is None or m["nodes"][k]["kind"] in kinds:
+            yield from walk(m, k, depth + 1, kinds)
 
 
 def md_text(v):
     """Neutralise text that came from the web: one line, no raw HTML, no link syntax.
 
-    Titles, findings and sources are written by researchers from fetched pages, and
-    map.md is opened in previewers that render HTML and follow links."""
+    Titles, findings and sources are written by researchers from fetched pages, and the
+    pages are opened in previewers that render HTML and follow links."""
     text = " ".join(str(v).split())
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return re.sub(r"([\\`*_\[\]#|!])", r"\\\1", text)
 
 
 SAFE_URL = re.compile(r"^https?://[^\s<>\"']+$", re.I)
-REPORT = re.compile(r"^research/n\d+\.md$")
+REPORT = re.compile(r"^research/n\d+(-[a-z0-9-]+)?\.md$")
+LOCAL_LINES = re.compile(r"^(.*?)(?:(?::|#L)(\d+)(?:-L?(\d+))?)?$")
 
 
 def md_url(url):
     return str(url).replace("(", "%28").replace(")", "%29")
 
 
-def md_value(v, key=None):
-    if key == "report":
-        return f" [{v}]({v})" if REPORT.match(str(v)) else " " + md_text(v)
-    if isinstance(v, list):
-        return "\n" + "\n".join(f"  - {md_link(x)}" for x in v)
-    return " " + md_text(v)
+def local_label(url):
+    """`/abs/path/chunkers.py:240` reads as `chunkers.py, line 240`."""
+    path, a, b = LOCAL_LINES.match(str(url)).groups()
+    name = os.path.basename(path.rstrip("/")) or path
+    if a and b:
+        return f"{name}, lines {a}–{b}"
+    if a:
+        return f"{name}, line {a}"
+    return name
 
 
-def md_link(x):
-    """Only http(s) links render as links; anything else is shown as inert text."""
+def md_link(x, up=""):
+    """Only http(s) links and the map's own reports are links; anything else is inert text."""
     if isinstance(x, dict) and x.get("url"):
-        title = md_text(x.get("title") or x["url"])
-        if SAFE_URL.match(str(x["url"])):
-            return f"[{title}]({md_url(x['url'])})"
-        return f"{title} ({md_text(x['url'])})"
+        url = str(x["url"])
+        if SAFE_URL.match(url):
+            return f"[{md_text(x.get('title') or url)}]({md_url(url)})"
+        if REPORT.match(url):
+            return f"[{md_text(x.get('title') or url)}]({up}{url})"
+        where = md_text(local_label(url))
+        return f"{md_text(x['title'])} ({where})" if x.get("title") else where
     return md_text(x)
 
 
-DETAIL_ORDER = ["report", "idea", "summary", "lens", "control", "model", "dropped", "probability", "assumes", "verdict",
-                "novelty", "viability", "searches", "evidence", "answer", "sources", "also_from",
-                "status", "round"]
-SKIP = {"kind", "title", "parent", "added"}
+def report_link(v, up=""):
+    return f"[{v}]({up}{v})" if REPORT.match(str(v)) else md_text(v)
+
+
+def page_name(nid, node):
+    return f"{nid}-{slug(node['title'])}.md"
+
+
+def idea_link(m, nid, up=""):
+    return f"[{nid}]({up}ideas/{page_name(nid, m['nodes'][nid])})"
+
+
+def breadcrumb(m, nid):
+    return " › ".join(f"`{p}` {md_text(m['nodes'][p]['title'])}" for p in path_of(m, nid)[:-1])
+
+
+def bullet_list(items, up=""):
+    return [f"- {md_link(x, up)}" for x in items]
+
+
+def text_of(node):
+    return node.get("text") or ""
+
+
+def render_map(m):
+    nodes = m["nodes"]
+    ideas = {k: v for k, v in nodes.items() if v["kind"] == "idea"}
+    qs = [v for v in nodes.values() if v["kind"] == "question"]
+    by_verdict = {}
+    for v in ideas.values():
+        by_verdict[v.get("verdict")] = by_verdict.get(v.get("verdict"), 0) + 1
+    lines = [f"# Idea map: {md_text(m['topic'])}", "", md_text(m.get("frame", "")), "",
+             "Rendered from `map.json` by `idea-map`; edit through the script, not here.", "",
+             "**Counts:** " + " · ".join([
+                 f"{len(ideas)} ideas (" + ", ".join(f"{VERDICT_ICON.get(k)} {n}" for k, n in by_verdict.items()) + ")",
+                 f"{sum(1 for v in nodes.values() if v['kind'] == 'finding')} findings",
+                 f"{sum(1 for v in qs if v.get('status') == 'open')} open questions",
+                 f"{sum(1 for v in qs if v.get('status') == 'resolved')} answered",
+                 f"{sum(1 for v in qs if v.get('status') == 'parked')} parked",
+                 f"{len(m['mode'])} claimed",
+                 f"{len(ready(m))} ready to converge",
+             ]), "",
+             "Pages: [research](research.md) · [questions](questions.md) · [dead ends](dead-ends.md) · "
+             "[claimed](claimed.md) · one page per idea under `ideas/`. This file is current on every "
+             "write; the pages as of the last `idea-map render`" + (f" ({m['rendered']})." if m.get("rendered") else "."), "",
+             "Legend: 🔎 research · 🎲 explorer lens · ⚖️ control explorer, no draw · ✅ holds · 🟡 partly known · "
+             "♻️ exists · ❌ false premise · ❓ unverifiable · ⏳ unchecked · ❔ open question · 🌱 expanded · "
+             "🎫 ticketed", "",
+             "## Live ideas", ""]
+    is_ready = set(ready(m))
+    live = sorted((k for k, v in ideas.items() if v.get("status") != "dead"),
+                  key=lambda k: (k not in is_ready, -(ideas[k].get("novelty") or 0), nid_key(k)))
+    if live:
+        lines += ["| idea | verdict | novelty | name | pitch |", "|---|---|---|---|---|"]
+        for k in live:
+            v = ideas[k]
+            icon = "🎫 " + md_text(v["ticket"]) if v.get("status") == "ticketed" else VERDICT_ICON.get(v.get("verdict"), "⏳")
+            pitch = v.get("pitch") or v.get("idea") or ""
+            lines.append(f"| {idea_link(m, k)} | {icon} | {md_text(v.get('novelty', '–'))} | "
+                         f"{md_text(v['title'])} | {md_text(label(pitch, 140))} |")
+    else:
+        lines.append("_None yet._")
+    lines += ["", "## Map", "", "```mermaid", "mindmap"]
+    for nid, depth in walk(m, "n0", kinds=MINDMAP_KINDS):
+        lines.append("  " * (depth + 1) + shape(m, nid))
+    lines += ["```", "", "## Frontier", ""]
+    fr_ideas = [(k, v) for k, v in frontier(m) if v["kind"] == "idea"]
+    fr_qs = [(k, v) for k, v in frontier(m) if v["kind"] == "question"]
+    lines += [f"- {idea_link(m, k)} {md_text(one_line(v))}" for k, v in fr_ideas] or ["_No open ideas._"]
+    parked = sum(1 for v in qs if v.get("status") == "parked")
+    lines += ["", f"{len(fr_qs)} open questions and {parked} parked ones: see [questions](questions.md)."]
+    lines += ["", "## Explorers", ""]
+    lenses = sorted((k for k, v in nodes.items() if v["kind"] == "lens"), key=nid_key)
+    if lenses:
+        lines += ["| lens | from | model | round | kept | claimed | duplicate |", "|---|---|---|---|---|---|---|"]
+        for k in lenses:
+            v = nodes[k]
+            kept = sum(1 for c in children(m, k) if nodes[c]["kind"] == "idea")
+            dr = v.get("dropped") or {}
+            name = ("⚖️ " if v.get("control") else "🎲 ") + md_text(v["title"]) + (" (failed)" if v.get("failed") else "")
+            lines.append(f"| `{k}` {name} | `{v.get('parent')}` | {md_text(v.get('model', '–'))} | "
+                         f"{md_text(v.get('round', '–'))} | {kept} | {dr.get('claimed', '–')} | {dr.get('duplicate', '–')} |")
+    else:
+        lines.append("_None yet._")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_idea(m, nid):
+    v = m["nodes"][nid]
+    up = "../"
+    lines = [f"# `{nid}` {md_text(v['title'])}", "", breadcrumb(m, nid), ""]
+    head = [f"**Verdict:** {VERDICT_ICON.get(v.get('verdict'), '⏳')} {md_text(v.get('verdict') or 'unchecked')}",
+            f"**Status:** {md_text(v.get('status', 'open'))}"]
+    if v.get("novelty") is not None:
+        head.append(f"**Novelty:** {md_text(v['novelty'])}/5")
+    if v.get("ticket"):
+        head.append(f"**Ticket:** 🎫 {md_text(v['ticket'])}")
+    lines += [" · ".join(head), ""]
+    for key, name in (("pitch", "Pitch"), ("idea", "Idea"), ("how", "How it works")):
+        if v.get(key):
+            lines += [f"## {name}", "", md_text(v[key]), ""]
+    if v.get("assumes"):
+        lines += ["## What it rests on", ""] + [f"- {md_text(a)}" for a in v["assumes"]] + [""]
+    check = [(k, n) for k, n in (("viability", "Viability"), ("evidence", "Evidence"), ("searches", "Searches"))
+             if v.get(k) not in (None, "")]
+    if check:
+        lines += ["## The check", ""] + [f"- **{n}:** {md_text(v[k])}" for k, n in check] + [""]
+    if v.get("sources"):
+        lines += ["## Sources", ""] + bullet_list(v["sources"], up) + [""]
+    kids = sorted(children(m, nid), key=nid_key)
+    qs = [k for k in kids if m["nodes"][k]["kind"] == "question"]
+    if qs:
+        lines += ["## Questions", ""]
+        for q in qs:
+            qv = m["nodes"][q]
+            line = f"- `{q}` {md_text(qv['title'])} ({md_text(qv.get('status'))})"
+            if qv.get("answer"):
+                line += f": {md_text(qv['answer'])}"
+            lines.append(line)
+        lines.append("")
+    grown = [k for k in kids if m["nodes"][k]["kind"] in ("lens", "research")]
+    if grown:
+        lines += ["## Grown from here", ""]
+        for k in grown:
+            kv = m["nodes"][k]
+            if kv["kind"] == "research":
+                lines.append(f"- 🔎 `{k}` {md_text(kv['title'])}" + (f": {report_link(kv['report'], up)}" if kv.get("report") else ""))
+            else:
+                ideas = [c for c in children(m, k) if m["nodes"][c]["kind"] == "idea"]
+                lines.append(f"- 🎲 `{k}` {md_text(kv['title'])}: " + (", ".join(idea_link(m, c, up) for c in sorted(ideas, key=nid_key)) or "no ideas"))
+        lines.append("")
+    lens = m["nodes"].get(v.get("parent")) or {}
+    origin = []
+    if lens.get("kind") == "lens":
+        if lens.get("control"):
+            origin.append("Explorer: ⚖️ the control, no draw")
+        else:
+            origin.append(f"Lens: {md_text(lens.get('lens', lens['title']))}")
+            if lens.get("domains"):
+                origin.append(f"Domains: {md_text(', '.join(lens['domains']))}")
+            if lens.get("words"):
+                origin.append(f"Words: {md_text(', '.join(lens['words']))}")
+        origin.append(f"Model: {md_text(lens.get('model', '–'))}, round {md_text(lens.get('round', '–'))}")
+    if v.get("from"):
+        origin.append(f"Led there by: {md_text(v['from'])}")
+    if v.get("probability"):
+        origin.append(f"Explorer's estimate a typical assistant would propose it: {md_text(v['probability'])}")
+    if v.get("also_from"):
+        origin.append("Also reached by: " + ", ".join(f"`{a}`" for a in v["also_from"]))
+    if origin:
+        lines += ["## Where it came from", ""] + [f"- {o}" for o in origin] + [""]
+    return "\n".join(lines)
+
+
+def finding_lines(m, ids):
+    out = []
+    for c in ids:
+        fv = m["nodes"][c]
+        srcs = "; ".join(md_link(s) for s in fv.get("sources") or [])
+        body = f": {md_text(text_of(fv))}" if text_of(fv) else ""
+        out.append(f"- `{c}` **{md_text(fv['title'])}**{body}" + (f" ({srcs})" if srcs else ""))
+    return out
+
+
+def findings_under(m, nid):
+    return [c for c in sorted(children(m, nid), key=nid_key) if m["nodes"][c]["kind"] == "finding"]
+
+
+def render_research(m):
+    lines = [f"# Research: {md_text(m['topic'])}", "", "[Back to the map](map.md)", ""]
+    for k, v in sorted(m["nodes"].items(), key=lambda kv: nid_key(kv[0])):
+        if v["kind"] != "research":
+            continue
+        lines += [f"## `{k}` {md_text(v['title'])}", "", breadcrumb(m, k), ""]
+        if v.get("report"):
+            lines += [f"Report: {report_link(v['report'])}", ""]
+        if v.get("summary"):
+            lines += [md_text(v["summary"]), ""]
+        kids = sorted(children(m, k), key=nid_key)
+        fs = findings_under(m, k)
+        if fs:
+            lines += ["**Findings**", ""] + finding_lines(m, fs) + [""]
+        nq = sum(1 for c in kids if m["nodes"][c]["kind"] == "question")
+        if nq:
+            lines += [f"{nq} questions raised: see [questions](questions.md).", ""]
+    # Findings under a question are shown with it; any others would otherwise appear nowhere.
+    stray = sorted((k for k, v in m["nodes"].items() if v["kind"] == "finding"
+                    and m["nodes"].get(v.get("parent"), {}).get("kind") not in ("research", "question")), key=nid_key)
+    if stray:
+        lines += ["## Other findings", ""] + finding_lines(m, stray) + [""]
+    return "\n".join(lines)
+
+
+def render_questions(m):
+    qs = sorted(((k, v) for k, v in m["nodes"].items() if v["kind"] == "question"), key=lambda kv: nid_key(kv[0]))
+    lines = [f"# Questions: {md_text(m['topic'])}", "", "[Back to the map](map.md)", ""]
+
+    def full(k, v):
+        out = [f"### `{k}` {md_text(v['title'])}", "", f"Under: {breadcrumb(m, k)}", ""]
+        if text_of(v):
+            out += [md_text(text_of(v)), ""]
+        if v.get("answer"):
+            out += [f"**Answer:** {md_text(v['answer'])}", ""]
+        if v.get("summary") and v.get("summary") != v.get("answer"):
+            out += [md_text(v["summary"]), ""]
+        if v.get("report"):
+            out += [f"Report: {report_link(v['report'])}", ""]
+        if v.get("sources"):
+            out += bullet_list(v["sources"]) + [""]
+        fs = findings_under(m, k)
+        if fs:
+            out += ["**Findings**", ""] + finding_lines(m, fs) + [""]
+        return out
+    for status, head in (("open", "Open"), ("resolved", "Answered")):
+        group = [(k, v) for k, v in qs if v.get("status") == status]
+        lines += [f"## {head} ({len(group)})", ""]
+        for k, v in group:
+            lines += full(k, v)
+        if not group:
+            lines += ["_None._", ""]
+    parked = [(k, v) for k, v in qs if v.get("status") == "parked"]
+    lines += [f"## Parked ({len(parked)})", "", "Researched only when named: `/diverge <map> <id>`.", ""]
+    lines += [f"- `{k}` {md_text(v['title'])}" for k, v in parked] or ["_None._"]
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_dead(m):
+    lines = [f"# Dead ends: {md_text(m['topic'])}", "", "[Back to the map](map.md)", "",
+             "Ideas the check closed. They stay on the map so no later run walks the branch again.", ""]
+    dead = sorted((k for k, v in m["nodes"].items() if v["kind"] == "idea" and v.get("status") == "dead"), key=nid_key)
+    for k in dead:
+        v = m["nodes"][k]
+        lines += [f"## {VERDICT_ICON.get(v.get('verdict'), '')} `{k}` {md_text(v['title'])}", "",
+                  f"**{md_text(v.get('verdict') or 'dead')}**: {md_text(v.get('evidence') or 'no evidence recorded')}", ""]
+        if v.get("sources"):
+            lines += bullet_list(v["sources"]) + [""]
+    if not dead:
+        lines += ["_None._", ""]
+    return "\n".join(lines)
+
+
+def render_claimed(m):
+    lines = [f"# Claimed: {md_text(m['topic'])}", "", "[Back to the map](map.md)", "",
+             "The mode: what the baselines answered (prior: before research; informed: with the findings), "
+             "what already exists (research) and what you named (user). Hits count the explorer ideas the "
+             "merge dropped as rewording an entry.", "",
+             "| entry | from | hits |", "|---|---|---|"]
+    lines += [f"| {md_text(e['text'])} | {md_text(e.get('from') or '–')} | {e.get('hits', 0)} |" for e in m["mode"]]
+    lines += ["", f"Ideas dropped as rewording an idea already on the map: {m.get('map_hits', 0)}.", ""]
+    return "\n".join(lines)
+
+
+def write_if_changed(path, text):
+    try:
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except FileNotFoundError:
+        pass
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+PAGE = re.compile(r"^n\d+-[a-z0-9-]+\.md$")
 
 
 def render(d, m):
-    lines = [f"# Idea map: {md_text(m['topic'])}", "", md_text(m.get("frame", "")), "",
-             "Rendered from `map.json` by `idea-map`; edit through the script, not here.", "",
-             "Legend: 🔎 research · 🎲 explorer lens · ⚖️ control explorer, no draw · ✅ holds · 🟡 partly known · ♻️ exists · "
-             "❌ false premise · ❓ unverifiable · ⏳ unchecked · ❔ open question · 🌱 expanded", "",
-             "## Map", "", "```mermaid", "mindmap"]
-    for nid, depth in walk(m, "n0"):
-        lines.append("  " * (depth + 1) + shape(nid, m["nodes"][nid]))
-    lines += ["```", "", "## Frontier", ""]
-    fr = frontier(m)
-    lines += [f"- `{k}` {md_text(one_line(v))}" for k, v in fr] or ["_Nothing open._"]
-    parked = [(k, v) for k, v in m["nodes"].items() if v["kind"] == "question" and v.get("status") == "parked"]
-    if parked:
-        lines += ["", "Parked questions, researched only when named:", ""]
-        lines += [f"- `{k}` {md_text(v['title'])}" for k, v in sorted(parked, key=lambda kv: int(kv[0][1:]))]
-    lines += ["", "## Nodes", ""]
-    for nid, _ in walk(m, "n0"):
-        if nid == "n0":
-            continue
-        node = m["nodes"][nid]
-        lines.append(f"### `{nid}` {md_text(node['title'])}")
-        lines.append("")
-        lines.append(f"*{node['kind']}* · " + " › ".join(md_text(m["nodes"][p]["title"]) for p in path_of(m, nid)[:-1]))
-        lines.append("")
-        keys = [k for k in DETAIL_ORDER if k in node] + sorted(k for k in node if k not in DETAIL_ORDER and k not in SKIP)
-        for k in keys:
-            if node[k] in (None, "", []):
-                continue
-            lines.append(f"- **{k}:**{md_value(node[k], k)}")
-        lines.append("")
-    lines += ["## Claimed (the mode)", ""]
-    lines += [f"- {md_text(i)}" for i in m["mode"]] or ["_None yet._"]
-    lines.append("")
-    with open(os.path.join(d, "map.md"), "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+    write_if_changed(os.path.join(d, "map.md"), render_map(m))
+    write_if_changed(os.path.join(d, "research.md"), render_research(m))
+    write_if_changed(os.path.join(d, "questions.md"), render_questions(m))
+    write_if_changed(os.path.join(d, "dead-ends.md"), render_dead(m))
+    write_if_changed(os.path.join(d, "claimed.md"), render_claimed(m))
+    pages = os.path.join(d, "ideas")
+    os.makedirs(pages, exist_ok=True)
+    wanted = set()
+    for k, v in m["nodes"].items():
+        if v["kind"] == "idea":
+            name = page_name(k, v)
+            wanted.add(name)
+            write_if_changed(os.path.join(pages, name), render_idea(m, k))
+    for name in os.listdir(pages):
+        # A renamed idea leaves its old page behind; only files this script names are removed.
+        if PAGE.match(name) and name not in wanted:
+            os.remove(os.path.join(pages, name))
 
 
 def cmd_render(d):
-    render(d, load(d))
+    m = load(d)
+    m["rendered"] = now()
+    save(d, m)
+    render(d, m)
     print(os.path.join(d, "map.md"))
 
 
 # --- stats -----------------------------------------------------------------------------
 
 SURVIVING = {"holds", "partly-known", "unverifiable"}
+GROUPS = ("control", "drawn", "matched")
 
 
 def tally(m):
-    """Per group (control, drawn): what the explorers returned and what became of it."""
+    """Per group: what the explorers returned and what became of it.
+
+    matched is the drawn explorers on the control's model, so control vs matched compares
+    the draw alone rather than the draw and the model together."""
     nodes = m["nodes"]
-    lenses = {k: v for k, v in nodes.items() if v["kind"] == "lens"}
+    lenses = {k: v for k, v in nodes.items() if v["kind"] == "lens" and not v.get("failed")}
     controls = {k for k, v in lenses.items() if v.get("control")}
+    control_models = {lenses[k].get("model") for k in controls}
+    drawn = set(lenses) - controls
+    matched = {k for k in drawn if lenses[k].get("model") in control_models}
     groups = {}
-    for name, ids in (("control", controls), ("drawn", set(lenses) - controls)):
+    for name, ids in (("control", controls), ("drawn", drawn), ("matched", matched)):
         g = {"explorers": len(ids), "kept": 0, "claimed": 0, "duplicate": 0, "unrecorded": 0,
              "checked": 0, "holds": 0, "surviving": 0, "novelty": [], "control_reached": 0}
         for lid in ids:
@@ -483,7 +1152,7 @@ def tally(m):
             if v["kind"] != "idea" or v.get("parent") not in ids:
                 continue
             g["kept"] += 1
-            if name == "drawn" and controls & set(v.get("also_from") or []):
+            if name != "control" and controls & set(v.get("also_from") or []):
                 g["control_reached"] += 1
             if v.get("verdict"):
                 g["checked"] += 1
@@ -492,6 +1161,14 @@ def tally(m):
                 if v.get("novelty") is not None:
                     g["novelty"].append(v["novelty"])
         groups[name] = g
+    hits = {}
+    for e in m["mode"]:
+        key = e.get("from") or "unknown"
+        entries, n = hits.get(key, (0, 0))
+        hits[key] = (entries + 1, n + e.get("hits", 0))
+    entries, n = hits.get("map", (0, 0))
+    hits["map"] = (entries, n + m.get("map_hits", 0))
+    groups["hits"] = hits
     return groups
 
 
@@ -501,7 +1178,7 @@ def pct(n, d):
 
 def stats_rows(groups):
     rows = []
-    for name in ("control", "drawn"):
+    for name in GROUPS:
         g = groups[name]
         returned = g["kept"] + g["claimed"] + g["duplicate"]
         nov = g["novelty"]
@@ -509,13 +1186,14 @@ def stats_rows(groups):
             name, str(g["explorers"]), str(returned), str(g["kept"]),
             pct(g["claimed"], returned), pct(g["surviving"], g["checked"]),
             pct(g["holds"], g["checked"]), f"{sum(nov) / len(nov):.1f}" if nov else "–",
-            pct(g["control_reached"], g["kept"]) if name == "drawn" else "",
+            pct(g["control_reached"], g["kept"]) if name != "control" else "",
         ])
     return rows
 
 
 STATS_HEAD = ["group", "explorers", "returned", "kept", "claimed", "surviving", "holds",
               "novelty", "control also reached"]
+MATCHED_MIN = 3
 
 
 def print_table(rows):
@@ -524,33 +1202,57 @@ def print_table(rows):
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
 
 
+def print_hits(hits):
+    parts = [f"{k} {n} hits from {e} entries" if k != "map" else f"map {n} hits"
+             for k, (e, n) in sorted(hits.items())]
+    print("  claimed by: " + ", ".join(parts))
+
+
+def print_notes(g):
+    if g["matched"]["explorers"] < MATCHED_MIN:
+        print(f"  (matched rests on {g['matched']['explorers']} explorer(s), fewer than {MATCHED_MIN}: "
+              "too few to read control vs drawn from it)")
+
+
 def cmd_stats(dirs):
     pooled = None
     counted = 0
     for d in dirs:
-        g = tally(load(d))
-        print(f"{d}: {load(d)['topic']}")
+        m = load(d)
+        g = tally(m)
+        print(f"{d}: {m['topic']}")
         print_table(stats_rows(g))
+        print_hits(g["hits"])
         unrecorded = g["control"]["unrecorded"] + g["drawn"]["unrecorded"]
         if unrecorded:
             print(f"  ({unrecorded} lens node(s) have no `dropped` yet, so 'returned' and 'claimed' undercount)")
         if not g["control"]["explorers"]:
             print("  (no control explorer on this map: nothing to compare against)")
+        else:
+            print_notes(g)
         print()
         counted += 1
         if pooled is None:
             pooled = g
         else:
-            for name in pooled:
+            for name in GROUPS:
                 for k, v in g[name].items():
                     pooled[name][k] += v
+            for k, (e, n) in g["hits"].items():
+                pe, pn = pooled["hits"].get(k, (0, 0))
+                pooled["hits"][k] = (pe + e, pn + n)
     if counted > 1:
         print(f"pooled over {counted} maps:")
         print_table(stats_rows(pooled))
+        print_hits(pooled["hits"])
+        print_notes(pooled)
     print()
     print("returned = kept + dropped at merge. claimed = share of returned that matched the")
     print("claimed list. surviving and holds = share of checked ideas. novelty = the checker's")
     print("mean (1-5). control also reached = share of drawn ideas the control found too.")
+    print("The matched row is the drawn explorers on the control's model: read the draw's")
+    print("effect off control vs matched, since drawn also mixes in the other models.")
+    print("claimed by = which part of the claimed list the merge's drops matched.")
 
 
 def main(argv):
@@ -563,14 +1265,29 @@ def main(argv):
     try:
         if cmd == "list":
             cmd_list(args[0] if args else "ideas")
-        elif cmd in ("init", "add", "mode") and len(args) == 1:
+        elif cmd in ("init", "add", "merge") and len(args) == 1:
             with locked(args[0]):
-                {"init": cmd_init, "add": cmd_add, "mode": cmd_mode}[cmd](args[0])
-        elif cmd in ("frontier", "render") and len(args) == 1:
-            {"frontier": cmd_frontier, "render": cmd_render}[cmd](args[0])
+                {"init": cmd_init, "add": cmd_add, "merge": cmd_merge}[cmd](args[0])
+        elif cmd == "pool" and (len(args) == 1 or (len(args) == 2 and args[1] == "-")):
+            with locked(args[0]):
+                cmd_pool(args[0], from_stdin=len(args) == 2)
+        elif cmd == "mode" and len(args) in (1, 2):
+            with locked(args[0]):
+                cmd_mode(*args)
+        elif cmd == "draw" and len(args) == 4:
+            with locked(args[0]):
+                cmd_draw(*args)
+        elif cmd == "render" and len(args) == 1:
+            with locked(args[0]):
+                cmd_render(args[0])
+        elif cmd in ("frontier", "unchecked", "ready") and len(args) == 1:
+            {"frontier": cmd_frontier, "unchecked": cmd_unchecked,
+             "ready": cmd_ready}[cmd](args[0])
         elif cmd == "update" and len(args) == 2:
             with locked(args[0]):
                 cmd_update(*args)
+        elif cmd == "report-path" and len(args) == 2:
+            cmd_report_path(*args)
         elif cmd == "show" and len(args) in (1, 2):
             cmd_show(*args)
         elif cmd == "fog" and len(args) in (1, 2):

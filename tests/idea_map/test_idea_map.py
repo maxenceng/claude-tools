@@ -35,9 +35,14 @@ class IdeaMapTest(unittest.TestCase):
         with open(os.path.join(self.dir, "map.json"), encoding="utf-8") as f:
             return json.load(f)
 
-    def map_md(self):
-        with open(os.path.join(self.dir, "map.md"), encoding="utf-8") as f:
+    def page(self, name):
+        if name not in ("map.md", ".pool.md"):
+            self.run_ok("render", self.dir)
+        with open(os.path.join(self.dir, name), encoding="utf-8") as f:
             return f.read()
+
+    def map_md(self):
+        return self.page("map.md")
 
     def add_branch(self):
         return json.loads(self.run_ok("add", self.dir, stdin=[
@@ -97,12 +102,20 @@ class IdeaMapTest(unittest.TestCase):
 
     def test_mode_claims_are_deduplicated(self):
         self.run_ok("mode", self.dir, stdin=["Meal planner", "meal planner ", "Fridge camera"])
-        self.assertEqual(self.load()["mode"], ["Meal planner", "Fridge camera"])
+        self.assertEqual([e["text"] for e in self.load()["mode"]], ["Meal planner", "Fridge camera"])
+
+    def test_mode_records_where_a_claim_came_from(self):
+        self.run_ok("mode", self.dir, "prior", stdin=["Meal planner"])
+        self.run_ok("mode", self.dir, "informed", stdin=["Fridge camera"])
+        self.assertEqual([e["from"] for e in self.load()["mode"]], ["prior", "informed"])
+        self.assertNotEqual(self.run_cmd("mode", self.dir, "vibes", stdin=["x"]).returncode, 0)
 
     def test_labels_that_would_break_mermaid_are_cleaned(self):
-        self.run_ok("add", self.dir, stdin=[{"kind": "finding", "title": 'Waste is (30%) "high" [FAO]', "parent": "n0"}])
+        self.run_ok("add", self.dir, stdin=[
+            {"ref": "l", "kind": "lens", "title": "L", "parent": "n0"},
+            {"kind": "idea", "title": 'Waste is (30%) "high" [FAO]', "parent": "l"}])
         block = self.map_md().split("```mermaid")[1].split("```")[0]
-        self.assertIn("n1(Waste is 30% high FAO)", block)
+        self.assertIn("n2[⏳ n2 Waste is 30% high FAO]", block)
 
     def test_rendered_map_nests_by_parent(self):
         self.add_branch()
@@ -130,7 +143,7 @@ class IdeaMapTest(unittest.TestCase):
     def test_a_research_report_renders_as_a_link(self):
         q = json.loads(self.run_ok("add", self.dir, stdin=[{"ref": "q", "kind": "question", "title": "Safe?", "parent": "n0"}]))["q"]
         self.run_ok("update", self.dir, q, stdin={"report": f"research/{q}.md", "answer": "Yes", "status": "resolved"})
-        self.assertIn(f"[research/{q}.md](research/{q}.md)", self.map_md())
+        self.assertIn(f"[research/{q}.md](research/{q}.md)", self.page("questions.md"))
         self.assertNotIn(q, self.run_ok("frontier", self.dir))
 
     def test_web_sourced_text_cannot_inject_markdown_or_html(self):
@@ -144,7 +157,7 @@ class IdeaMapTest(unittest.TestCase):
                 {"title": "Real", "url": "https://example.org/a_(b)"},
             ],
         }])
-        md = self.map_md().split("## Nodes")[1]
+        md = self.page("research.md")
         self.assertNotIn("<img", md)
         self.assertNotIn("\n## Injected", md)
         self.assertNotRegex(md, r"(?<!\\)\]\(javascript:")
@@ -199,9 +212,11 @@ class IdeaMapTest(unittest.TestCase):
         self.run_ok("update", self.dir, refs["b"], stdin={"verdict": "exists", "novelty": 1})
         self.run_ok("update", self.dir, refs["c"], stdin={"verdict": "partly-known", "novelty": 2})
         rows = {line.split()[0]: line.split() for line in self.run_ok("stats", self.dir).splitlines()
-                if line.strip().startswith(("control ", "drawn "))}
+                if line.strip().startswith(("control ", "drawn ", "matched "))}
         # drawn: 2 kept + 2 claimed returned; 1 of 2 checked survives; the control reached 1 of 2.
         self.assertEqual(rows["drawn"][1:], ["1", "4", "2", "50%", "50%", "50%", "2.5", "50%"])
+        # The one drawn explorer is on the control's model, so matched is the same row.
+        self.assertEqual(rows["matched"][1:], rows["drawn"][1:])
         # control: 1 kept + 3 claimed returned.
         self.assertEqual(rows["control"][1:], ["1", "4", "1", "75%", "100%", "0%", "2.0"])
 
@@ -236,9 +251,9 @@ class IdeaMapTest(unittest.TestCase):
         q = json.loads(self.run_ok("add", self.dir, stdin=[
             {"ref": "p", "kind": "question", "title": "Later maybe", "parent": "n0", "status": "parked"}]))["p"]
         self.assertNotIn(q, self.run_ok("frontier", self.dir))
-        frontier = self.map_md().split("## Frontier")[1].split("## Nodes")[0]
-        self.assertIn("Parked questions", frontier)
-        self.assertIn(f"`{q}` Later maybe", frontier)
+        self.assertIn("1 parked", self.map_md())
+        parked = self.page("questions.md").split("## Parked")[1]
+        self.assertIn(f"`{q}` Later maybe", parked)
 
     def test_searches_is_a_count(self):
         idea = self.add_branch()["idea"]
@@ -248,7 +263,276 @@ class IdeaMapTest(unittest.TestCase):
 
     def test_a_report_outside_the_research_folder_is_not_linked(self):
         self.run_ok("add", self.dir, stdin=[{"kind": "research", "title": "R", "parent": "n0", "report": "../../etc/passwd"}])
-        self.assertNotIn("](../../etc/passwd)", self.map_md())
+        self.assertNotIn("](../../etc/passwd)", self.page("research.md"))
+
+    def test_the_merge_records_which_claim_each_drop_hit(self):
+        self.run_ok("mode", self.dir, "prior", stdin=["Meal planner"])
+        lenses = self.draw(1)
+        self.write_explorer(lenses[0]["id"], [("Planner again", "Plans meals.")])
+        self.write_explorer(lenses[1]["id"], [("Something new", "New.")])
+        pool = self.pool_ideas()
+        mine = next(x for x, v in pool["ideas"].items() if v["name"] == "Planner again")
+        self.run_ok("merge", self.dir, stdin={"claimed": {mine: "c1"}, "same": []})
+        self.assertEqual(self.load()["mode"][0]["hits"], 1)
+        self.assertIn("prior 1 hits from 1 entries", self.run_ok("stats", self.dir))
+
+    def test_matched_compares_the_control_only_with_drawn_explorers_on_its_model(self):
+        refs = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "o", "kind": "lens", "title": "On opus", "parent": "n0", "model": "opus"},
+            {"ref": "s", "kind": "lens", "title": "On sonnet", "parent": "n0", "model": "sonnet"},
+            {"ref": "c", "kind": "lens", "title": "Control", "parent": "n0", "model": "opus", "control": True},
+            {"kind": "idea", "title": "A", "parent": "o"},
+            {"kind": "idea", "title": "B", "parent": "s"},
+            {"kind": "idea", "title": "C", "parent": "s"},
+        ]))
+        out = self.run_ok("stats", self.dir)
+        rows = {line.split()[0]: line.split() for line in out.splitlines()
+                if line.strip().startswith(("drawn ", "matched "))}
+        self.assertEqual(rows["drawn"][1:4], ["2", "3", "3"])
+        self.assertEqual(rows["matched"][1:4], ["1", "1", "1"])
+        self.assertIn("matched rests on 1 explorer", out)
+
+    # --- titles, novelty, tickets ---------------------------------------------------------
+
+    def test_a_title_is_a_name_of_at_most_60_characters(self):
+        long = "x" * 61
+        self.assertNotEqual(self.run_cmd("add", self.dir, stdin=[{"kind": "finding", "title": long, "parent": "n0"}]).returncode, 0)
+        idea = self.add_branch()["idea"]
+        self.assertNotEqual(self.run_cmd("update", self.dir, idea, stdin={"title": long}).returncode, 0)
+
+    def test_an_old_long_title_does_not_block_other_updates(self):
+        # Maps from 1.1.0 have sentence titles; they must stay editable.
+        idea = self.add_branch()["idea"]
+        m = self.load()
+        m["nodes"][idea]["title"] = "y" * 120
+        with open(os.path.join(self.dir, "map.json"), "w", encoding="utf-8") as f:
+            json.dump(m, f)
+        self.run_ok("update", self.dir, idea, stdin={"verdict": "holds"})
+
+    def test_novelty_is_a_whole_number_from_1_to_5(self):
+        idea = self.add_branch()["idea"]
+        self.run_ok("update", self.dir, idea, stdin={"novelty": 5})
+        for bad in (0, 6, 2.5, "3", "<b>4</b>", True):
+            self.assertNotEqual(self.run_cmd("update", self.dir, idea, stdin={"novelty": bad}).returncode, 0, bad)
+
+    def test_a_ticketed_idea_leaves_the_frontier_and_ready_and_needs_its_key(self):
+        idea = self.add_branch()["idea"]
+        self.run_ok("update", self.dir, idea, stdin={"verdict": "holds", "novelty": 4})
+        self.assertIn(idea, self.run_ok("ready", self.dir))
+        self.assertNotEqual(self.run_cmd("update", self.dir, idea, stdin={"status": "ticketed"}).returncode, 0)
+        self.run_ok("update", self.dir, idea, stdin={"status": "ticketed", "ticket": "#42"})
+        self.assertNotIn(idea, self.run_ok("ready", self.dir))
+        self.assertNotIn(idea, self.run_ok("frontier", self.dir))
+        self.assertIn("🎫", self.map_md())
+
+    def test_ready_ranks_holds_first_and_skips_ideas_with_open_questions(self):
+        refs = self.add_branch()
+        more = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "p", "kind": "idea", "title": "Partly", "parent": refs["lens"]},
+            {"ref": "h", "kind": "idea", "title": "Holds", "parent": refs["lens"]},
+            {"ref": "u", "kind": "idea", "title": "Unsure", "parent": refs["lens"]},
+            {"ref": "q", "kind": "question", "title": "Open?", "parent": refs["idea"]},
+        ]))
+        self.run_ok("update", self.dir, refs["idea"], stdin={"verdict": "holds", "novelty": 5})
+        self.run_ok("update", self.dir, more["p"], stdin={"verdict": "partly-known", "novelty": 5})
+        self.run_ok("update", self.dir, more["h"], stdin={"verdict": "holds", "novelty": 3})
+        self.run_ok("update", self.dir, more["u"], stdin={"verdict": "unverifiable", "novelty": 5})
+        order = [line.split("\t")[0] for line in self.run_ok("ready", self.dir).splitlines()]
+        self.assertEqual(order, [more["h"], more["p"]])
+        self.run_ok("update", self.dir, more["q"], stdin={"status": "resolved", "answer": "Yes"})
+        order = [line.split("\t")[0] for line in self.run_ok("ready", self.dir).splitlines()]
+        self.assertEqual(order, [refs["idea"], more["h"], more["p"]])
+
+    def test_unchecked_lists_live_ideas_with_no_verdict(self):
+        refs = self.add_branch()
+        self.assertIn(refs["idea"], self.run_ok("unchecked", self.dir))
+        self.run_ok("update", self.dir, refs["idea"], stdin={"verdict": "holds"})
+        self.assertEqual(self.run_ok("unchecked", self.dir), "")
+
+    # --- pages ----------------------------------------------------------------------------
+
+    def test_each_idea_gets_its_own_page_and_a_rename_removes_the_old_one(self):
+        idea = self.add_branch()["idea"]
+        self.run_ok("update", self.dir, idea, stdin={"pitch": "Stickers that show spoilage.", "how": "Mould grows."})
+        old = os.path.join(self.dir, "ideas", f"{idea}-mould-as-a-timer.md")
+        self.assertIn("Stickers that show spoilage.", self.page(os.path.join("ideas", f"{idea}-mould-as-a-timer.md")))
+        self.run_ok("update", self.dir, idea, stdin={"title": "Spoilage stickers"})
+        self.run_ok("render", self.dir)
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "ideas", f"{idea}-spoilage-stickers.md")))
+        self.assertIn(f"(ideas/{idea}-spoilage-stickers.md)", self.map_md())
+
+    def test_a_write_renders_map_md_only_and_render_builds_the_rest(self):
+        idea = self.add_branch()["idea"]
+        self.assertIn(idea, self.map_md())
+        page = os.path.join(self.dir, "ideas", f"{idea}-mould-as-a-timer.md")
+        self.assertFalse(os.path.exists(page))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "research.md")))
+        self.run_ok("render", self.dir)
+        self.assertTrue(os.path.exists(page))
+        self.assertIn("as of the last `idea-map render` (", self.map_md())
+
+    def test_the_mind_map_holds_research_counts_not_findings(self):
+        refs = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "r", "kind": "research", "title": "Landscape", "parent": "n0"},
+            {"kind": "finding", "title": "F1", "text": "A fact.", "parent": "r"},
+            {"kind": "finding", "title": "F2", "parent": "r"},
+            {"kind": "question", "title": "Q1", "parent": "r"},
+        ]))
+        block = self.map_md().split("```mermaid")[1].split("```")[0]
+        self.assertIn(f"{refs['r']}[🔎 Landscape · 2 findings · 1 questions]", block)
+        self.assertNotIn("F1", block)
+        self.assertIn("**F1**: A fact.", self.page("research.md"))
+
+    def test_report_paths_are_named_after_their_node(self):
+        r = json.loads(self.run_ok("add", self.dir, stdin=[
+            {"ref": "r", "kind": "research", "title": "Chunk size limits?", "parent": "n0"}]))["r"]
+        path = self.run_ok("report-path", self.dir, r).strip()
+        self.assertEqual(path, f"research/{r}-chunk-size-limits.md")
+        self.run_ok("update", self.dir, r, stdin={"report": path})
+        self.assertIn(f"[{path}]({path})", self.page("research.md"))
+
+    def test_local_sources_show_as_a_file_and_line_never_a_link(self):
+        self.run_ok("add", self.dir, stdin=[{"kind": "finding", "title": "F", "parent": "n0", "sources": [
+            {"title": "", "url": "/home/someone/repo/src/chunkers.py:240"},
+            {"title": "Range", "url": "/repo/a.py#L12-L30"},
+        ]}])
+        md = self.page("research.md")
+        self.assertIn("chunkers.py, line 240;", md)
+        self.assertIn("Range (a.py, lines 12–30)", md)
+        self.assertNotIn("](/home", md)
+        self.assertNotIn("](/repo", md)
+
+    # --- draw, pool, merge ----------------------------------------------------------------
+
+    def draw(self, n, parent="n0", round_=1):
+        return json.loads(self.run_ok("draw", self.dir, parent, str(n), str(round_)))
+
+    def write_explorer(self, lid, ideas, raw=None):
+        path = os.path.join(self.dir, ".explore", f"{lid}.md")
+        with open(path, "w", encoding="utf-8") as f:
+            if raw is not None:
+                f.write(raw)
+                return
+            for name, pitch in ideas:
+                f.write(f"### {name}\nPitch: {pitch}\nHow: Somehow.\nFrom: the lens\nProbability: 3%\n"
+                        f"Assumes: one\n- two\n\n")
+
+    def pool_ideas(self):
+        self.run_ok("pool", self.dir)
+        with open(os.path.join(self.dir, ".pool.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_draw_adds_drawn_lenses_round_robin_and_a_control_on_opus(self):
+        lenses = self.draw(4)
+        self.assertEqual([lv["model"] for lv in lenses], ["opus", "sonnet", "haiku", "opus", "opus"])
+        self.assertTrue(lenses[-1]["control"])
+        self.assertNotIn("lens", lenses[-1])
+        for lv in lenses[:-1]:
+            self.assertEqual((len(lv["domains"]), len(lv["words"])), (2, 3))
+        nodes = self.load()["nodes"]
+        self.assertTrue(all(nodes[lv["id"]]["kind"] == "lens" and nodes[lv["id"]]["round"] == 1 for lv in lenses))
+        self.assertTrue(lenses[0]["file"].endswith(os.path.join(".explore", lenses[0]["id"] + ".md")))
+        self.assertNotEqual(self.run_cmd("draw", self.dir, lenses[0]["id"], "3", "1").returncode, 0)
+
+    def test_the_pool_hides_lens_draw_and_model_from_the_merger(self):
+        lenses = self.draw(1)
+        self.write_explorer(lenses[0]["id"], [("Spore clock", "A clock.")])
+        self.write_explorer(lenses[1]["id"], [("Plain list", "A list.")])
+        out = self.run_ok("pool", self.dir)
+        self.assertNotIn("A clock", out)
+        pool_md = self.page(".pool.md")
+        self.assertIn("x01", pool_md)
+        self.assertIn("Spore clock", pool_md)
+        for hidden in ("opus", "the lens", "3%", lenses[0]["lens"], lenses[0]["id"]):
+            self.assertNotIn(hidden, pool_md)
+
+    def test_merge_places_ideas_counts_drops_and_cleans_up(self):
+        lenses = self.draw(2)
+        a, b, control = (lv["id"] for lv in lenses)
+        self.write_explorer(a, [("Spore clock", "A clock."), ("Dup in a", "Twice.")])
+        self.write_explorer(b, [("Spore timer", "A timer.")])
+        self.write_explorer(control, [("Spore watch", "Watch."), ("Control only", "Alone.")])
+        pool = self.pool_ideas()
+        by_name = {v["name"]: x for x, v in pool["ideas"].items()}
+        # The merger lists the control's wording first; the idea still goes under a drawn lens.
+        same = [[by_name["Spore watch"], by_name["Spore timer"], by_name["Spore clock"]]]
+        self.run_ok("merge", self.dir, stdin={"claimed": {}, "same": same})
+        nodes = self.load()["nodes"]
+        ideas = {v["title"]: v for v in nodes.values() if v["kind"] == "idea"}
+        self.assertEqual(set(ideas), {"Spore timer", "Dup in a", "Control only"})
+        self.assertEqual(ideas["Spore timer"]["parent"], b)
+        self.assertEqual(ideas["Spore timer"]["also_from"], [a, control])
+        self.assertEqual(ideas["Spore timer"]["assumes"], ["one", "two"])
+        self.assertEqual(ideas["Control only"]["parent"], control)
+        self.assertEqual(nodes[a]["dropped"], {"claimed": 0, "duplicate": 1})
+        self.assertEqual(nodes[control]["dropped"], {"claimed": 0, "duplicate": 1})
+        self.assertFalse(os.path.exists(os.path.join(self.dir, ".pool.md")))
+        self.assertEqual(os.listdir(os.path.join(self.dir, ".explore")), [])
+
+    def test_an_idea_matching_a_claimed_idea_drops_its_whole_group(self):
+        lenses = self.draw(1)
+        self.write_explorer(lenses[0]["id"], [("Old idea again", "Same.")])
+        self.write_explorer(lenses[1]["id"], [("Old idea too", "Same.")])
+        existing = self.add_branch()["idea"]
+        pool = self.pool_ideas()
+        xs = sorted(pool["ideas"])
+        self.run_ok("merge", self.dir, stdin={"claimed": {xs[0]: existing}, "same": [xs]})
+        nodes = self.load()["nodes"]
+        self.assertEqual([v["title"] for v in nodes.values() if v["kind"] == "idea"], ["Mould as a timer"])
+        self.assertEqual(nodes[lenses[0]["id"]]["dropped"]["claimed"], 1)
+        self.assertEqual(self.load()["map_hits"], 1)
+
+    def test_a_missing_or_broken_explorer_file_fails_that_explorer_only(self):
+        lenses = self.draw(2)
+        a, b, control = (lv["id"] for lv in lenses)
+        self.write_explorer(a, [("Fine", "Fine.")])
+        self.write_explorer(b, None, raw="### " + "z" * 70 + "\nPitch: p\nHow: h\n")
+        out = self.run_ok("pool", self.dir)
+        self.assertIn(f"{b}\tfailed\t.explore/{b}.md line 1", out)
+        self.assertIn(f"{control}\tfailed\tno file", out)
+        xs = list(self.pool_ideas()["ideas"])
+        self.run_ok("merge", self.dir, stdin={"claimed": {}, "same": []})
+        nodes = self.load()["nodes"]
+        self.assertTrue(nodes[b]["failed"] and nodes[control]["failed"])
+        self.assertEqual(len(xs), 1)
+        self.assertIn("(failed)", self.map_md())
+
+    def test_merge_refuses_ids_not_in_the_pool_and_writes_nothing(self):
+        lenses = self.draw(1)
+        for lv in lenses:
+            self.write_explorer(lv["id"], [("Idea " + lv["id"], "P.")])
+        pool = self.pool_ideas()
+        before = self.load()
+        for bad in ({"claimed": {"x99": "c1"}}, {"claimed": {sorted(pool["ideas"])[0]: "c7"}},
+                    {"same": [[sorted(pool["ideas"])[0]], [sorted(pool["ideas"])[0]]]}):
+            self.assertNotEqual(self.run_cmd("merge", self.dir, stdin=bad).returncode, 0, bad)
+        self.assertEqual(self.load()["nodes"], before["nodes"])
+
+    def test_pool_never_waits_on_an_open_stdin(self):
+        # An agent's shell leaves stdin open; reading it unasked hung the run.
+        lenses = self.draw(1)
+        for lv in lenses:
+            self.write_explorer(lv["id"], [("Idea " + lv["id"], "P.")])
+        p = subprocess.Popen([sys.executable, SCRIPT, "pool", self.dir], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            p.wait(timeout=10)
+        finally:
+            p.stdin.close()
+            p.stdout.close()
+            p.stderr.close()
+        self.assertEqual(p.returncode, 0)
+
+    def test_pool_reads_json_on_stdin_too(self):
+        lenses = self.draw(1)
+        self.run_ok("pool", self.dir, "-", stdin={
+            lenses[0]["id"]: [{"name": "From stdin", "pitch": "P", "how": "H", "assumes": ["a", "b"]}],
+            lenses[1]["id"]: [{"name": "Control idea", "pitch": "P", "how": "H"}],
+        })
+        self.run_ok("merge", self.dir, stdin={"claimed": {}, "same": []})
+        ideas = {v["title"]: v for v in self.load()["nodes"].values() if v["kind"] == "idea"}
+        self.assertEqual(ideas["From stdin"]["assumes"], ["a", "b"])
 
 
 if __name__ == "__main__":

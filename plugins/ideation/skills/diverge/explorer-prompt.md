@@ -1,6 +1,7 @@
 # Explorer prompt
 
-Fill in the `{…}` slots and send the text below as the explorer's whole prompt.
+Fill in the `{…}` slots and send the text below as the explorer's whole prompt. The draw,
+the model and the file come from `idea-map draw`.
 
 For the **control** explorer, change only the parts that mention the draw, so the draw is
 the one thing that differs:
@@ -9,8 +10,8 @@ the one thing that differs:
   `## Your draw` / `None: work from the topic and the research alone.`
 - In *Method* step 3, replace "pushing the draw harder" with "pushing further from the
   obvious".
-- In *Return*, replace the `From:` line with `From: {the finding or reasoning that
-  produced it}`.
+- In *Write them down*, replace the `From:` line with `From: {the finding or reasoning
+  that led there}`.
 
 ---
 
@@ -54,19 +55,27 @@ vocabulary); let each word seed at least one idea.
    known pattern renamed is high.
 3. Keep the **tail**: every idea under 10%. If fewer than 6 remain, draft more, pushing
    the draw harder, until 6 do.
-4. Write up each kept idea concretely: a reader should be able to tell what someone
-   would actually build or do on Monday.
+4. Write up each kept idea in plain words. The analogy that led you there helped you find
+   it; a reader needs to know what it is. Someone should be able to tell what they would
+   actually build or do on Monday.
+
+## Write them down
+
+Write every kept idea to `{file}`, one block each, exactly this shape:
+
+```
+### {name: what it is, at most 60 characters, no metaphor}
+Pitch: {one or two sentences: what it is and who it helps, in plain words, no metaphor}
+How: {the mechanism, concretely: what happens, in what order, with what}
+From: {which part of the draw led there, and the analogy if there was one}
+Probability: {your estimate, e.g. 4%}
+Assumes: {the factual claims the idea depends on, one per line}
+```
+
+The analogy belongs in `From:` only, never in the name or the pitch. A name over 60
+characters makes the file unreadable to the next step, so shorten it.
 
 ## Return
 
-For each kept idea, exactly this block:
-
-```
-### {short title}
-Idea: {two or three sentences: what it is and the mechanism that makes it work}
-From: {which part of the draw produced it}
-Probability: {your estimate, e.g. 4%}
-Assumes: {the factual claims the idea depends on, one per line — the checker verifies these}
-```
-
-Nothing before or after the blocks.
+Write nothing else, and open no other file. When the file is written, reply with exactly
+one line: `DONE {lens id} {number of ideas}`.
