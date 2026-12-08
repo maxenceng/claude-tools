@@ -339,7 +339,9 @@ it. It checks the toolchain, which is the usual culprit.
 Worth knowing before you rely on any of it.
 
 **The plugin assumes this project shape.** On something different, `ddd-backend` names
-types and `make` targets that do not exist. Install it, then delete or rewrite that skill
+types and `make` targets that do not exist. A Rust project on Laravel Rust gets
+`ddd-backend-rust` instead, but no template scaffolds one, and its API notes track a 0.x beta
+that may have moved on. Install it, then delete or rewrite that skill
 rather than letting it answer confidently and wrongly. `project-retro`,
 `architecture-reviewer` and `codebase-explorer` travel fine.
 
