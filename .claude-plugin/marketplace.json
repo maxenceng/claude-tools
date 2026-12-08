@@ -9,7 +9,7 @@
     {
       "name": "ddd-workflow",
       "source": "./plugins/ddd-workflow",
-      "description": "Role agents and skills for DDD/hexagonal Spring Boot projects with a typed frontend",
+      "description": "Role agents and skills for DDD/hexagonal backends (Spring Boot, or Rust on Laravel Rust) with a typed frontend",
       "category": "workflow"
     },
     {
