@@ -59,6 +59,22 @@ Keep secrets out of the repository and out of logs. If a workflow needs a creden
 it comes from the secret store, and its absence fails loudly rather than silently
 skipping a step.
 
+## Releases
+
+A tag trigger matches only the tags it should release. `v*.*.*` also matches
+`v1.2.0-rc.1`, and a pre-release published that way becomes the latest release. Check the
+tag in a script against the exact shape (`^v[0-9]+\.[0-9]+\.[0-9]+$`) and against the
+version the build files declare, before anything is built. Watch it refuse a pre-release
+tag and a mismatched one.
+
+The release job runs `make verify` itself. A tag can point at any commit, including one
+that never passed CI, so a release that trusts the tagged commit's CI run can ship
+something no check ever ran on.
+
+Never choose a license. It is outward-facing and it is the author's call. Ask, and land the
+`license` field together with the `LICENSE` file in one change. A field with no file
+claims terms nobody agreed to.
+
 ## Containers
 
 Multi-stage builds: build in a JDK image, run on a JRE image. Run as a non-root user.

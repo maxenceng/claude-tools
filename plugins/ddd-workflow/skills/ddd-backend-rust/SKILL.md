@@ -380,7 +380,9 @@ carries ids, not aggregates.
 
 - No `unwrap()`, `expect()` or `panic!` outside tests. Deny `clippy::unwrap_used` and
   `clippy::expect_used` in `lib.rs`. `?` and an error variant say what went wrong. A panic
-  in a handler becomes a 500 with no message.
+  in a handler becomes a 500 with no message. Set `allow-unwrap-in-tests = true` and
+  `allow-expect-in-tests = true` in `clippy.toml`, so tests may unwrap under
+  `--all-targets -D warnings` and shipped code still may not.
 - `cargo clippy --all-targets -- -D warnings`. A new warning on a line you touched is a
   defect in your change.
 - Iterator chains, not a `mut` accumulator filled in a loop. `match` that returns a value,
