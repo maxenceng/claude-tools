@@ -46,6 +46,17 @@ A domain-level failure enum such as `DomainErrorStatus` is not this. The domain
 separates "does not exist" from "not allowed right now" for its own reasons; the leak
 would be `HttpStatus` itself, or a domain type that only makes sense over HTTP.
 
+**A component choosing its own dispatch.** A parser, codec or driver that maps a
+caller's declared type to the variant that handles it has taken a decision that belongs
+one layer up, with whoever owns the domain's notion of that type. Watch for it in the
+first code of a context, before a caller exists to own it. It ships as a second mapping
+the moment the real owner arrives, and then the two drift.
+
+**Context map drift.** When a change makes a context use another's types for the first
+time, or implement another's port, `docs/context-map.md` must say so in the same
+change. A context's first code is where this slips. The map still describes the context
+as standalone, and the next person plans against a boundary that no longer exists.
+
 **Rules asserted but not enforced.** A javadoc claiming an invariant the constructor
 never checks is a modelling finding, not a documentation nit — it is how a model comes
 to be trusted for something it does not do. Say which path can violate it.
