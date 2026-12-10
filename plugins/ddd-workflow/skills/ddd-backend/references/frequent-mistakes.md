@@ -57,6 +57,20 @@ of the fix. "No evidence this happens" is the trigger for asking whether a guard
 keep, never the answer by itself — ask what removing it does to the failure before removing
 it.
 
+Letting an adapter perform the side effect its caller should decide. An adapter that opens a
+file, edits it and writes it back has also decided *that* it may write, and the safety check
+that belongs with that decision (is the file in use, is this a dry run) ends up duplicated in
+every adapter or missing from some. Have the adapter stage the change and return it, for
+example the edited contents of each file it touched, and let the use case check its
+preconditions and commit the write in one place. The adapter still owns the format; the use
+case owns the decision.
+
+Folding "nothing configured to check" and "the check failed" into one result. A probe that
+returns `Unknown` both when no rule was declared and when the system call failed gives its
+caller no way to warn about the first and refuse on the second. These are different facts with
+different fixes: one is the user's setup, the other is the environment. Give each its own
+variant and let the caller set the policy for each.
+
 Reading a member with no modifier as public. A request such as "make every public member
 explicit" or "no public static string" is about members that really are public. Taken
 literally against every member that has no written modifier, it becomes a codebase-wide
