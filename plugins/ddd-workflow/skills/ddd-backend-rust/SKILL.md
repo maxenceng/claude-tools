@@ -394,6 +394,9 @@ carries ids, not aggregates.
 - Inside async code, use `tokio::sync::Mutex`, never `std::sync::Mutex`, when the guard
   lives across an `.await`. When a handler fails with "this function can't handle
   requests", add `#[laravel::routing::debug_handler]` to see the cause.
+- Split a module by concern before it nears 1000 lines, and before the PR, not after
+  review asks: a loader becomes one file per thing it reads plus one for the checks across
+  them. A reviewer reads a long file as several changes tangled together.
 - Comments follow `ddd-backend` § *Comments*: explain the decision, not the mechanics.
 
 ## Verifying

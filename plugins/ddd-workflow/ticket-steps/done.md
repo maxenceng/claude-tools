@@ -8,7 +8,7 @@ reach GitHub. This step runs after the merge. Its first move is `ticket-tracker 
    when no branch that `develop` linked to the ticket has a merged pull request, no merged pull
    request names it with `Refs #<n>` or a closing keyword, and no pull request GitHub links as
    closing it has merged (the `develop` link goes when the merge deletes the branch), and says so;
-   then stop. Make that call before steps 4 to 7: the rest of this step writes a record of what
+   then stop. Make that call before steps 4 to 8: the rest of this step writes a record of what
    landed, and nothing has landed yet.
 2. There is no status to set. The merge's `Closes #<n>` closed the issue as completed, and a
    closed-as-completed issue is `done` whatever labels it still carries. Closing the ticket now
@@ -54,11 +54,20 @@ reach GitHub. This step runs after the merge. Its first move is `ticket-tracker 
    A frontend-only ticket usually touches no endpoint. Say so and move on rather than
    tracing something to show the step ran.
 
-   Whatever files this step changes go on one branch and one PR, opened with
+7. Bring the roadmap and ticket index up to date, if the project has them — a
+   `docs/roadmap.md`, a `docs/tickets.md`, or another page that lists tickets by number. Tick
+   this ticket's line, and rewrite any sentence the close made false: a "where things stand"
+   summary, a "start with #<n>" pointer that now names finished work, a phase whose last ticket
+   this was. Check its neighbours too: a ticket closed earlier without its line ticked is fixed
+   in the same change. Read each ticket's state with `ticket-tracker show`, never from memory.
+   Change only what the close made stale; re-planning the roadmap is a separate conversation.
+   With no such page, say so and move on.
+
+   Whatever files steps 6 and 7 change go on one branch and one PR, opened with
    `ticket-tracker pr-create --title "<the change, in words>" --body-file <file> --refs <n>`: it
    closes nothing, since the issue is already closed, and a body with a closing keyword is refused.
-   Open that PR only if this step changed files; with no change there is no branch and no PR.
-7. Ask whether this ticket taught `ddd-backend`, another shared skill, or an agent's
+   Open that PR only if these steps changed files; with no change there is no branch and no PR.
+8. Ask whether this ticket taught `ddd-backend`, another shared skill, or an agent's
    instructions something worth keeping — a convention this project only discovered under
    review, a pattern an ADR here now documents generally rather than for this project alone.
    If so, carry it back into the `claude-tools` repo, in its own change: edit the plugin
