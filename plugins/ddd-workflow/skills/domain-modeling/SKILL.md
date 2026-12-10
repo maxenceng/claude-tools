@@ -48,6 +48,15 @@ already means the screen's halves, and a *folded* column collides with a group t
 already folds. Pick a word with no meaning there yet (`StatusColumnsPlace`, *narrow*). A
 glossary drift check only catches a word used two ways after the fact.
 
+### Check whether two near-names are one concept at two levels
+
+When two terms look alike, such as *id rules* and *id forms*, or a *policy* and a *rule*, ask
+whether one is the other resolved for a single instance: general data valid across a range,
+and the subset that applies to this install, this version or this tenant. If so, model them
+that way. The resolved one is built from the general one and takes the instance as input
+(`id_rules(install)`, not `id_rules()`), and the glossary says how they relate. Two
+unrelated types end up with logic that drifts apart, and so does one type used for both levels.
+
 ### Discuss concrete scenarios
 
 When a domain relationship is on the table, stress-test it with a specific edge case.
