@@ -1,7 +1,7 @@
 {
   "name": "ddd-workflow",
   "description": "Role agents and skills for DDD/hexagonal backends (Spring Boot, or Rust on Laravel Rust) with a typed frontend",
-  "version": "3.9.2",
+  "version": "3.9.3",
   "author": {
     "name": "maxenceng"
   }
