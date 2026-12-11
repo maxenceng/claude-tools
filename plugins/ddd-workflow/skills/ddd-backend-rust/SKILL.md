@@ -178,6 +178,12 @@ pub trait CoursesPort: Send + Sync {
 Only a domain service or an application service holds a port. A manager depends on ports
 only, never on another manager.
 
+When a new adapter does not fit a port's method, widen that method for every adapter. Do not
+add a sibling method that some adapters implement and the others refuse: the type system then
+accepts a call that fails only when it runs. For example, a method that edits one settings
+file meets an adapter that also has to write a file beside it. Pass both through the one
+method, as a struct the simpler adapter uses only part of.
+
 ## Errors
 
 Each context has one error enum in `domain/error.rs`. Derive it with `thiserror` and name
@@ -387,6 +393,10 @@ carries ids, not aggregates.
   defect in your change.
 - Iterator chains, not a `mut` accumulator filled in a loop. `match` that returns a value,
   not one that assigns to a `let mut`.
+- Only `ErrorKind::NotFound` means a file is absent. `read_to_string(path).unwrap_or_default()`
+  and `.ok()` also turn a denied permission or invalid UTF-8 into "no file", so the code goes
+  on with defaults the user never chose. Match `NotFound` for the default, return every other
+  error, and test a file that exists but cannot be read.
 - Exhaustive `match` on your own enums, with no `_` arm, so a new variant breaks every
   place that has to decide about it.
 - Clone an `Arc` to share a service. Never clone an aggregate to get around the borrow
