@@ -71,6 +71,11 @@ simplify? Can more complexity move inside?
   notifications to a third), the shared module repeats itself once per kind and a group
   can be half-registered. Give each group one value declaring all of its parts, and
   merge those values in one place.
+- **Two similar methods say which input goes to which.** When an interface has two ways to
+  do nearly the same thing (staging content for one game, placing content for all), route by
+  a property the input already declares, such as its scope, and write that rule on both
+  methods. A caller that tries one and falls back to the other cannot tell "wrong method"
+  from a real failure.
 
 ## Designing for testability
 

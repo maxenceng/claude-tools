@@ -71,6 +71,18 @@ caller no way to warn about the first and refuse on the second. These are differ
 different fixes: one is the user's setup, the other is the environment. Give each its own
 variant and let the caller set the policy for each.
 
+Listing in a shared type what each implementation needs. A value handed to every adapter,
+such as the machine's environment, that keeps only the variables named in a constant of its
+own makes each new adapter edit that constant, and a forgotten name reads as a variable the
+user never set. Hand over the whole environment and let each adapter read its own names. The
+shared type then knows nothing about its readers, and a test can set any variable.
+
+Saving a file that does not exist yet by a different path from one that does. The replace is
+careful (write a sibling, then rename it over the target) while the first save creates the
+file in place, so a crash midway leaves a truncated file its reader takes for a real one. Send
+both through one save: create the missing folders, write the sibling, rename. Test the first
+save as well as the replace.
+
 Reading a member with no modifier as public. A request such as "make every public member
 explicit" or "no public static string" is about members that really are public. Taken
 literally against every member that has no written modifier, it becomes a codebase-wide
