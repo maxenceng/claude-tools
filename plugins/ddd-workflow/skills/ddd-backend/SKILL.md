@@ -231,6 +231,15 @@ through one use case both clients call. Do this even when the ticket said "no ba
 change", and record the reversal in an ADR. Two copies of a rule in two clients drift
 apart the first time the rule changes, and nothing fails when they do.
 
+A rule about whether input is valid at all escapes in a third direction: into the one use
+case that happened to need it first. If only `apply` refuses two settings that contradict
+each other, `check` and `report` accept the same input and describe a state that `apply`
+will never reach. Refuse at the place where the input becomes a domain object (the
+aggregate's constructor or the factory that loads it). Every use case then sees the same
+refusal, worded the same way. The use case that writes can keep its own check as well,
+because the aggregate is the last place that can still refuse. Keeping that check is fine.
+Having nothing in the shared place is the bug.
+
 They return the aggregate. That is safe here because aggregates are immutable records,
 so an adapter cannot mutate what it is handed. The wire format still stays independent:
 the primary adapter owns a response record and maps to it (`CourseResponse.from(course)`).
