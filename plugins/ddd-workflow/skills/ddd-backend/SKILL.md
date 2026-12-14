@@ -365,6 +365,13 @@ sends it verbatim — so write it for the person reading the response. Diagnosti
 request without its query string, the exception type, the upstream status) go in the
 cause, and the handler logs the cause of an `UNAVAILABLE` at warn rather than sending it.
 
+A message claims only what its check can observe. A check that re-reads what was just
+written, through the same code that wrote it, can see that the data changed underneath or
+that the code did not keep it. It cannot see a downstream consumer reject the value, so its
+message does not say the consumer rejected anything. A message that blames the wrong party
+sends the reader to fix the wrong thing. If the failure that matters is downstream, write a
+check that reaches downstream and name it in the message.
+
 `AssertionException` is a separate hierarchy — it guards types rather than business
 rules — and the same handler answers `400` for it.
 
