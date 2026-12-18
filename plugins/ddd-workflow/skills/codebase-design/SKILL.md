@@ -62,6 +62,10 @@ simplify? Can more complexity move inside?
   to test *past* the interface usually means the module is the wrong shape.
 - **One adapter means a hypothetical seam. Two adapters means a real one.** Don't
   introduce a seam unless something actually varies across it.
+- **A helper moves into a shared module when its second user arrives, not before.** With
+  one user, keep it beside that user (removing a Qt array item stays in the one adapter
+  that edits Qt arrays). The second user is the moment to move it, before that user
+  copies it; the two callers then show what the shared interface really needs.
 - **Depth is not size.** A deep module that has grown one class saying several things
   (a schema writer that states the envelope, maps types, owns shared definitions, and
   builds nodes) splits by what each part says. The interface stays the same, and the
