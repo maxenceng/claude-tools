@@ -80,6 +80,11 @@ simplify? Can more complexity move inside?
   a property the input already declares, such as its scope, and write that rule on both
   methods. A caller that tries one and falls back to the other cannot tell "wrong method"
   from a real failure.
+- **Fold overlapping methods in the change that added them.** A change that widens an
+  interface often leaves two methods answering one question (a flag for "several files?"
+  beside the method that returns the files, a list of warnings beside the check that
+  refuses). Let one method return the whole answer before merging: each adapter written
+  later makes the same narrowing cost more.
 
 ## Designing for testability
 
