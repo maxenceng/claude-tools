@@ -145,6 +145,12 @@ with the field private. They are constructed through `TryFrom` or a `new` that r
 `Result`, so an invalid instance cannot exist. Expose the value through an accessor
 (`as_str`, `get`), never a `pub` field. Name each one for what it is a value of.
 
+**A sameness rule that is not an equivalence is a named method, never `PartialEq`.** When
+two values count as "the same" by a rule that is not transitive (a missing serial matches
+any serial, so `a` matches `b` and `c` while `b` and `c` differ), derive no `PartialEq` and
+write `is_same_<thing>(&self, other)`. `==`, `dedup`, `contains` and `HashSet` all assume
+an equivalence and give wrong answers on such a rule without any error.
+
 **Identities** are newtypes over `Uuid`, one per aggregate: `pub struct CourseId(Uuid);`.
 Ids are UUID v7, which the framework generates when a `#[model]` with a `Uuid` key is
 created. The domain does not generate an id itself when the adapter will mint one.
