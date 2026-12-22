@@ -48,6 +48,15 @@ already means the screen's halves, and a *folded* column collides with a group t
 already folds. Pick a word with no meaning there yet (`StatusColumnsPlace`, *narrow*). A
 glossary drift check only catches a word used two ways after the fact.
 
+### Keep one word when a value crosses contexts
+
+When one context hands a value to another, both sides name it with the same glossary word.
+An adapter that calls an unmatchable id `Other` while the context that judges it says
+*opaque* has two words for one concept, and `other` may already mean something else there
+(a catch-all family). Rename the side that drifted in the change that adds the crossing, and
+give the word a glossary row that names the displaced one. The drift shows only when both
+sides' code is read together, which review rarely does.
+
 ### Check whether two near-names are one concept at two levels
 
 When two terms look alike, such as *id rules* and *id forms*, or a *policy* and a *rule*, ask
