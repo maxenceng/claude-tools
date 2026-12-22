@@ -85,6 +85,11 @@ simplify? Can more complexity move inside?
   beside the method that returns the files, a list of warnings beside the check that
   refuses). Let one method return the whole answer before merging: each adapter written
   later makes the same narrowing cost more.
+- **The caller words what only it knows.** A refusal from below the seam carries the facts
+  (the target is running, its process list could not be read) and names nothing the caller
+  owns: no command flag, no screen, no route. The command that owns `--force` writes "go on
+  with `--force`". An adapter that names the flag ties every caller to one command's options,
+  and the next command that reuses it shows the wrong advice.
 
 ## Designing for testability
 
