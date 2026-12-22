@@ -90,6 +90,13 @@ simplify? Can more complexity move inside?
   owns: no command flag, no screen, no route. The command that owns `--force` writes "go on
   with `--force`". An adapter that names the flag ties every caller to one command's options,
   and the next command that reuses it shows the wrong advice.
+- **The composition root passes values; it decides nothing.** When one module's result
+  steers another (whether a display profile is docked, whether a frontend toggle blocks a
+  write, which player counts as handheld), the module that owns the fact decides it and
+  returns the verdict. The entry point that wires the modules hands that verdict on as a
+  value, or as a function when only the receiver knows the keys to ask about. A rule written
+  in the wiring has no tests of its own, is copied by the next command that needs it, and
+  makes modules depend on each other through the entry point.
 
 ## Designing for testability
 
