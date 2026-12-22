@@ -41,6 +41,12 @@ Facts are yours to find, not the human's to supply. Look them up in the glossary
 ADRs, or dispatch `codebase-explorer` for the code — and do not hold the round for it:
 ask the questions that do not depend on what it will find while it runs.
 
+A fact about what a program does when it runs — a flag, an exit, what it reads or writes —
+is a reading until it has been run. Run it, where that is safe, before the *Model decision*
+rests on it; where it cannot be run yet, say in the section that it was read from source
+and not observed. A behaviour taken from the source alone and recorded as settled is the
+one that `start` finds false and has to correct inside a decision already agreed.
+
 Stop when nothing the sections below need is still assumed rather than answered. Play
 back the context, the model decision and the criteria in a few lines and get a yes
 before writing them; a ticket the human has not seen summarised is one they will
