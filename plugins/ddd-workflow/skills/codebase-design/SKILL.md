@@ -97,6 +97,12 @@ simplify? Can more complexity move inside?
   value, or as a function when only the receiver knows the keys to ask about. A rule written
   in the wiring has no tests of its own, is copied by the next command that needs it, and
   makes modules depend on each other through the entry point.
+- **Each step of a composed command is gated by its own preconditions.** When one command
+  runs several features in turn (write the config, then fix the bindings, then start), each
+  step checks what *it* needs and is skipped alone when that is missing. Gating every step on
+  the union of all their checks lets one unrelated failure, such as a bad display option,
+  cost a step that never reads the display. The command's own checks decide only whether the
+  command runs at all.
 
 ## Designing for testability
 
