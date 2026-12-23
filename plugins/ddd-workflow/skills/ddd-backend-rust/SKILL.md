@@ -374,6 +374,14 @@ carries ids, not aggregates.
   in the context's `tests` support module and reused. Do not use `mockall`
   expectations for a port with state. A fake that stores what was saved shows what was
   saved, where an expectation only shows that `save` was called.
+- **A fake proves the engine, not the program behind the port.** When a port drives an
+  external program (a spawned binary, a sandbox, a display server), a criterion about what
+  that program does is ticked only after a run against the real one, recorded where the
+  review can see it. Fakes model what you believed the program does: in one project, seven
+  failures passed every fake and showed up only on the first real runs (a window-close
+  request lost on disconnect, environment variables the sandbox overwrote, a folder link
+  the program wrote through). Each one found this way gets a fake that reproduces it and a
+  test that fails without the fix.
 - **A test calls an action and compares with a named fixture**:
   `assert_eq!(course().enroll(student())?, enrolled_course());`. A test that only reads
   back what it constructed proves nothing.
@@ -403,6 +411,11 @@ carries ids, not aggregates.
   and `.ok()` also turn a denied permission or invalid UTF-8 into "no file", so the code goes
   on with defaults the user never chose. Match `NotFound` for the default, return every other
   error, and test a file that exists but cannot be read.
+- A guard or a verifier fails closed. When a check that protects something (the user's files
+  are unchanged, a download matches its digest) cannot read what it checks, a path it cannot
+  stat or a folder it cannot list, it reports a change or refuses. It never reports a pass.
+  An `Err` that becomes "unchanged" is how a guard reports that it protected files it never
+  looked at.
 - Exhaustive `match` on your own enums, with no `_` arm, so a new variant breaks every
   place that has to decide about it.
 - Clone an `Arc` to share a service. Never clone an aggregate to get around the borrow
