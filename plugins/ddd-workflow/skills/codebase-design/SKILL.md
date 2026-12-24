@@ -103,6 +103,18 @@ simplify? Can more complexity move inside?
   the union of all their checks lets one unrelated failure, such as a bad display option,
   cost a step that never reads the display. The command's own checks decide only whether the
   command runs at all.
+- **Stage a replacement; settle it only once every later step holds.** When a command
+  replaces something it keeps as the way back (the previous build in a rollback store, the
+  last good backup), write the new one beside the old and swap it in by one rename after
+  the steps that follow have succeeded. Deleting the old one first means a later failure,
+  such as a config write that fails after the build was swapped, loses the only way back
+  to a state that worked.
+- **To undo what a module writes, ask that module for its plan.** A backup, dry run or
+  rollback covering another module's writes takes the paths from that module (the plan it
+  would stage) and gets them as values, never from a second list of the files it is
+  believed to touch. The copied list misses whatever the writer gains later (content
+  placed beside the config, a folder placed whole), and nothing fails until someone needs
+  the backup.
 
 ## Designing for testability
 
