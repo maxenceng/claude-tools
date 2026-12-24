@@ -124,6 +124,12 @@ Add the cross-context rule the same way: a file under `src/<a>/` that names
 break it on purpose and watch the test go red. A rule that has never failed proves
 nothing.
 
+A scan that enforces a rule on test code has to read every place the project keeps tests:
+`tests/` trees, `src/**/tests.rs` and `tests/` modules, and whole-file test modules such as
+`*_tests.rs`. List the namings the project actually uses (`git ls-files '*test*'`) before you
+write the filter. In one project, review found a scan that read only the first two and missed
+the third.
+
 When one context's domain grows big enough that a substring check gets noisy, move that
 domain into its own workspace crate that has no `laravel-rust` dependency. The compiler
 then enforces the rule and the test is no longer needed for that context. Record the move
@@ -395,6 +401,19 @@ carries ids, not aggregates.
   as Arc<dyn Port>)`. Leave a persistence port real.
 - **Each test file under `tests/` is its own crate** that sees only `pub` items, so HTTP
   tests drive the app through routes rather than reaching into context internals.
+- **Helpers shared across crates' tests go in a dev-only workspace crate** (`<project>-testkit`),
+  not in a feature-gated module of a production crate. Then production code cannot reach them,
+  and a source scan kept there runs from outside the crates it scans. A test in the testkit
+  reads every `Cargo.toml` and fails when one names it outside `[dev-dependencies]`.
+- **A test that runs a script it wrote writes the script from a child process.** If the test
+  writes the file with `fs::write` and then makes it executable, its process holds a write
+  handle. A `fork` on another test thread inherits that handle until its child execs, and an
+  exec of the script in that window fails with "text file busy" (ETXTBSY). Usually the exec
+  happens inside the code under test, where the test cannot retry it. Pipe the bytes to
+  `/bin/sh -c 'cat > "$1" && chmod 755 "$1"' sh <path>` through one testkit helper, and add a
+  source scan that fails on an executable mode set anywhere else in test code. In one
+  project, in-process writes gave 65–77 ETXTBSY per round of 2400 runs on 8 threads, and
+  child-process writes gave none. Per-file locks only serialise one test binary.
 
 ## Rust idioms
 
