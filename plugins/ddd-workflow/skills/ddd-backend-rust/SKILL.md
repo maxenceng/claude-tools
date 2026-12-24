@@ -416,6 +416,12 @@ carries ids, not aggregates.
   stat or a folder it cannot list, it reports a change or refuses. It never reports a pass.
   An `Err` that becomes "unchanged" is how a guard reports that it protected files it never
   looked at.
+- A path built from an outside value is checked before anything is deleted through it. A
+  commit id, a tag or a name read from a remote or a file is matched against the exact shape
+  it must have (64 lowercase hex digits, a known tag pattern) before it is joined onto a
+  folder. An empty string, `.`, `..` or a `/` collapses the join to the parent, so a removal
+  meant for `cache/<emulator>/<commit>/` takes the whole `cache/<emulator>/`. A value that fails
+  the check is an error naming it, never a folder to remove.
 - Exhaustive `match` on your own enums, with no `_` arm, so a new variant breaks every
   place that has to decide about it.
 - Clone an `Arc` to share a service. Never clone an aggregate to get around the borrow
