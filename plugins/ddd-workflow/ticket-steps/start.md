@@ -39,6 +39,12 @@ Then:
    does not receive being the usual case, correct the section before building past it. Add
    one line beginning `Corrected at start:` that says what the earlier decision claimed. A
    build that quietly diverges from its decision is the one `review` cannot check.
+   Where *Model decision* says a behaviour was read from source and not observed, run it
+   before building on it, on a real install or a throwaway copy, never the user's live data.
+   Write the result into the ticket's *Notes*: what was run and what it showed. Where it still
+   cannot be run, write that the code relies on the reading unrun and what a wrong reading
+   would cost. A reading `refine` flagged and `start` built on silently is no longer flagged
+   for anyone.
 4. Write the boundary case first where the ticket has one. A rule tested only in the
    middle of its range passes with an off-by-one in it.
    A `fix` ticket reproduces its failure before any code changes, and records the command
