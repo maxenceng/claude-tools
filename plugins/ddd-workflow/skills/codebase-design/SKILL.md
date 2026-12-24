@@ -115,6 +115,11 @@ simplify? Can more complexity move inside?
   believed to touch. The copied list misses whatever the writer gains later (content
   placed beside the config, a folder placed whole), and nothing fails until someone needs
   the backup.
+- **A pass that repeats until things settle remembers what it handled.** A sweep run again
+  while work is still arriving (new downloads, a queue filling up) records each item it
+  has dealt with and skips it on later passes. Judging "still to do" by what is still on
+  disk fails when disposing of an item failed (the Trash or the failed folder could not
+  take it): the item is handled again on every pass until the run's cap ends it.
 
 ## Designing for testability
 
