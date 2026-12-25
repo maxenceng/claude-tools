@@ -73,6 +73,12 @@ edit fails validation at boot on every database that already applied it — incl
 developer's, whose data survives `db-down`. Add a new changeset; `addDefaultValue` and
 friends exist for exactly this.
 
+A location an adapter reads, such as a file path, a URL or a queue name, is owned by that
+adapter. Any message that shows it to the user asks the adapter for it and does not spell it
+out again. Add a test that the location shown is the one actually read. Two copies of the
+same location drift apart without anyone noticing, and the user is then sent to edit a
+file the code never opens.
+
 ## Writes, ids and references across contexts
 
 Write through Hibernate with a `create`/`update` port pair. An `INSERT ... ON CONFLICT` in
