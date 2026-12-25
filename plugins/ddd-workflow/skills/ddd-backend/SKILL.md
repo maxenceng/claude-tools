@@ -328,6 +328,17 @@ second one is smaller than the first. Before writing a protocol (OAuth, JWT, cry
 transport workaround, look for it in Spring Security, Spring, or a maintained library; a
 class written to get around a library is a sign to change library.
 
+**An adapter that runs an external program** follows two more rules. First, judge the run by
+what it should have left, not by its exit status: an installer can exit non-zero on success
+(a teardown crash) or zero on failure, so check for the files, rows or state the run was meant
+to produce, and treat the exit code and log as the reason given when that check fails. Observe
+the real program once before trusting either. Second, a call made only to read something
+(`--version`, `--help`, a status probe) can still write: config files, caches, logs, a
+first-run setup. Run it with its config, cache and data folders (`XDG_CONFIG_HOME`,
+`XDG_CACHE_HOME`, `XDG_DATA_HOME`, or the tool's own override) pointed at scratch, so asking a
+question never changes the user's setup, and check the user's folders are unchanged when you
+first try it.
+
 Where the trigger is a schedule rather than a request — a nightly re-sync, a batch lookup —
 the driving side is a Temporal workflow, not a controller. Read
 `references/workflows.md` before writing one. A type that crosses a workflow or activity
