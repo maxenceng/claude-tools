@@ -429,7 +429,10 @@ carries ids, not aggregates.
 - Only `ErrorKind::NotFound` means a file is absent. `read_to_string(path).unwrap_or_default()`
   and `.ok()` also turn a denied permission or invalid UTF-8 into "no file", so the code goes
   on with defaults the user never chose. Match `NotFound` for the default, return every other
-  error, and test a file that exists but cannot be read.
+  error, and test a file that exists but cannot be read. The caller does not undo this by
+  turning that error into a skip: a unit whose input cannot be read is refused and reported,
+  not left out of a run that then reports success. A skipped unit looks the same as one
+  with nothing to do.
 - A guard or a verifier fails closed. When a check that protects something (the user's files
   are unchanged, a download matches its digest) cannot read what it checks, a path it cannot
   stat or a folder it cannot list, it reports a change or refuses. It never reports a pass.
