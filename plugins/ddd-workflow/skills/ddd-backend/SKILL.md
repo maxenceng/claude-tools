@@ -240,6 +240,13 @@ refusal, worded the same way. The use case that writes can keep its own check as
 because the aggregate is the last place that can still refuse. Keeping that check is fine.
 Having nothing in the shared place is the bug.
 
+When one check depends on another input, an input already refused for its own reason
+counts as present for the checks that follow. A loader that refuses an unparsable
+`emulators/pcsx2.toml` and then also reports "no emulator renders layout `ps2`: add a file
+for pcsx2" gives two problems for one cause, and the second tells the user to create a
+file that is already there. Carry the refused inputs alongside the accepted ones and let
+dependent checks look through both, so one cause gives one problem.
+
 They return the aggregate. That is safe here because aggregates are immutable records,
 so an adapter cannot mutate what it is handed. The wire format still stays independent:
 the primary adapter owns a response record and maps to it (`CourseResponse.from(course)`).
