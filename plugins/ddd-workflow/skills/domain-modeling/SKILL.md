@@ -48,6 +48,11 @@ already means the screen's halves, and a *folded* column collides with a group t
 already folds. Pick a word with no meaning there yet (`StatusColumnsPlace`, *narrow*). A
 glossary drift check only catches a word used two ways after the fact.
 
+The same goes for the words in a user-facing message. An everyday word the glossary has
+already narrowed reads as that narrow meaning: "no declared emulator renders this layout"
+says something wrong where *declared* is one install kind among several. Say it in words
+the glossary leaves free ("no emulator in the intent").
+
 ### Keep one word when a value crosses contexts
 
 When one context hands a value to another, both sides name it with the same glossary word.
