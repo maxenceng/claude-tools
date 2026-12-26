@@ -157,6 +157,15 @@ any serial, so `a` matches `b` and `c` while `b` and `c` differ), derive no `Par
 write `is_same_<thing>(&self, other)`. `==`, `dedup`, `contains` and `HashSet` all assume
 an equivalence and give wrong answers on such a rule without any error.
 
+**One real-world id, one value type, shared across contexts.** When two contexts check the
+same outside id (a console serial, an ISBN, a country code), both use one newtype from a
+module they can both depend on, not a check each. Two checks drift apart: one context
+refuses ids that the other has accepted for years. When they already differ, the looser
+rule that has already shipped wins, unless a source shows it accepts ids that cannot exist.
+Tightening it refuses input that real users already have. A newtype can take a form enum
+(`Serial::new(s, SerialForm::Ps3)`) when the same kind of id has a different form per
+system. Do not make two near-identical types for it.
+
 **Identities** are newtypes over `Uuid`, one per aggregate: `pub struct CourseId(Uuid);`.
 Ids are UUID v7, which the framework generates when a `#[model]` with a `Uuid` key is
 created. The domain does not generate an id itself when the adapter will mint one.
