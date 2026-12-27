@@ -66,7 +66,10 @@ Fix the cause rather than the instance:
   including the word being displaced.
 - Recurring "why did you do it that way" → the reasoning is missing. Write an ADR.
 - Recurring convention correction → it belongs in the relevant skill, not in CLAUDE.md,
-  so it loads when relevant instead of on every request.
+  so it loads when relevant instead of on every request. Rewrite the rule it sharpens
+  rather than adding a second one beside it.
+- Corrected once → save it to the project's memory with the date. It becomes a rule when it
+  happens again.
 
 ## Duplicated code
 
