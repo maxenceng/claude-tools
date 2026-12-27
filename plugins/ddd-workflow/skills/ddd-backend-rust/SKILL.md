@@ -375,6 +375,12 @@ Name a repository for the port it implements, not for the technology behind it.
 you write OAuth, signing or retry logic yourself, look for it in the framework's HTTP
 client or a maintained crate.
 
+**Every call to an external program has a time limit**, beside the two rules in `ddd-backend`
+§ *Adapters*. `Command::output()` waits for good, so a tool that hangs hangs the caller, and
+a status query (`--help`, a process list) is no safer than a long job. Run it through one
+shared helper that kills the child at the limit and returns a timeout error. Test the helper
+with a script that never exits.
+
 **A schedule or a long-running process** is a `#[job]` or a `#[workflow]`, not a handler.
 A type stored in a job payload is stored by key and reloaded when the job runs, so a job
 carries ids, not aggregates.

@@ -61,6 +61,12 @@ as standalone, and the next person plans against a boundary that no longer exist
 never checks is a modelling finding, not a documentation nit — it is how a model comes
 to be trusted for something it does not do. Say which path can violate it.
 
+**A check that decides for itself.** A health check, a dry run or a pre-flight predicts what
+another command will do. When it re-derives the rule instead of asking the function that
+command uses, the two drift, and the check refuses what the command handles or passes what it
+refuses. Ask where the decision lives and whether both callers reach it. Where the check
+cannot know an input the command will have, it should say so rather than guess.
+
 ## How to report
 
 Lead with the modelling problem in the project's own vocabulary, then point at the
