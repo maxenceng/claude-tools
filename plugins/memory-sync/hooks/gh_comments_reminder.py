@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""PostToolUse(Bash) hook: after a `gh` call that reads PR/issue feedback, remind
+"""PostToolUse(Bash) hook: after a command that reads PR/issue feedback, remind
 Claude to check whether anything in it is worth saving to memory once addressed.
 
 Fires narrowly - only on commands that plausibly fetched review comments or
-discussion - not on every `gh` call, so a `gh pr create` or `gh pr merge` stays silent.
+discussion, through `gh` or through `/ticket respond`'s `ticket-tracker pr-feedback` - not on
+every call, so a `gh pr create` or a `ticket-tracker board` stays silent.
 """
 import json
 import re
@@ -11,7 +12,8 @@ import sys
 
 TRIGGER = re.compile(
     r"\bgh\s+(api\s+\S*/(comments|reviews|issues)\b|api\s+graphql\b.*\breviewThreads\b"
-    r"|pr\s+(view|diff)\b|issue\s+view\b)",
+    r"|pr\s+(view|diff)\b|issue\s+view\b)"
+    r"|\bticket-tracker[\"']?\s+pr-feedback\b",
     re.DOTALL,
 )
 

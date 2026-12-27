@@ -10,8 +10,7 @@ the destination. It charts the way as a **map**, an issue, then works its
 execute) one at a time until the route is clear.
 
 Requires the `mattpocock-skills` plugin (`claude plugins install mattpocock-skills`)
-installed alongside this one — both modes below call `mattpocock-skills:grilling` by
-name.
+installed alongside this one — both modes below call its skills by name.
 
 Maps and decisions are GitHub issues like any ticket (see `/ticket`), labelled `type:map` and
 `type:decision`. Every GitHub operation goes through
@@ -98,10 +97,10 @@ agent that answers its own HITL questions has broken this.
 
 - **research** (AFK) — reading docs, third-party APIs, or local resources to surface a
   fact a decision waits on. Resolved by a sub-agent calling the Skill tool with
-  `research`. Use when the answer lives outside the working directory.
+  `mattpocock-skills:research`. Use when the answer lives outside the working directory.
 - **prototype** (HITL) — raise the fidelity of the discussion with a cheap, rough,
-  concrete artifact to react to. Call the Skill tool with `prototype`; link the result as
-  an asset in the resolution.
+  concrete artifact to react to. Call the Skill tool with
+  `mattpocock-skills:prototype`; link the result as an asset in the resolution.
 - **grilling** (HITL) — conversation, the default case. Call the Skill tool with
   `mattpocock-skills:grilling`, and with `ddd-workflow:domain-modeling` alongside it to keep
   `docs/glossary.md` current as terms crystallise.
@@ -120,8 +119,9 @@ on. Up to four independent questions go in one call; a round with more takes sev
 The human can always answer in their own words, so never add an "Other" option. A question
 with no options worth naming — describe the destination, what is wrong with it — stays prose.
 
-`mattpocock-skills:grilling` asks one question at a time with a recommended answer; ask each
-of those through `AskUserQuestion` too, its recommendation as the first option.
+`mattpocock-skills:grilling` asks in rounds, every question whose prerequisites are settled at
+once, each with a recommended answer; ask those through `AskUserQuestion` too, the
+recommendation as the first option.
 
 ## Fog of war
 
@@ -170,7 +170,7 @@ Never resolve more than one decision ticket per session, except research tickets
    (`ticket-tracker add-blocker <n> <blocker>`) — numbers exist only once the issues do.
    Everything not yet specifiable stays in the fog.
 5. **Fire research sub-agents** in parallel for each `research` ticket just created,
-   each calling the Skill tool with `research`.
+   each calling the Skill tool with `mattpocock-skills:research`.
 6. Stop — charting is one session's work, and hand-resolves nothing.
 
 ### Work through the map (`$ARGUMENTS` is a map's id, optionally plus a ticket id)
