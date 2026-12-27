@@ -48,12 +48,13 @@ example before.
 | `backend-ddd` | Backend features inside a bounded context. | sonnet |
 | `frontend` | React/TypeScript against the generated API client. | sonnet |
 | `devops` | CI, containers, build tooling. | sonnet |
-| `architecture-reviewer` | Modelling review only — boundaries, invariants, vocabulary. | opus |
+| `architecture-reviewer` | Reviews modelling — boundaries, invariants, vocabulary — and the `ddd-*` conventions. | opus |
+| `criteria-reviewer` | Judges each acceptance criterion from the ticket and the diff alone. | sonnet |
 
 There is deliberately **no general code reviewer** here. The `code-review` and
 `pr-review-toolkit` plugins already provide several, and a fourth would add confusion
-rather than coverage. `architecture-reviewer` covers only what those cannot: whether
-the change fits the domain model.
+rather than coverage. The two reviewers here cover what those cannot: whether the change
+fits the domain model and this plugin's conventions, and whether it does what its ticket asked.
 
 ### Skills
 
@@ -193,7 +194,9 @@ whole body into every run to contribute a handful of rules. The handful that wer
 having are adapted into the steps, along with a few from
 [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): `refine`'s question
 rounds from `grilling`, `start`'s one-test-at-a-time loop and the tautological-assertion
-rule from `tdd`, and the PR body's *Merge danger* from `pr`. The app-screen rules in `ddd-frontend` — what
+rule from `tdd`, the PR body's *Merge danger* from `pr`, `review`'s separate criteria and
+conventions readers from `code-review`, and `start`'s failing command first from
+`diagnosing-bugs`. The app-screen rules in `ddd-frontend` — what
 the four states look like, `references/data-display.md`, and `refine`'s question, finding
 and job lines — are adapted from [taste-skill](https://github.com/Leonxlnx/taste-skill)
 (MIT), with two lines from [hallmark](https://github.com/Nutlope/hallmark) (MIT): view

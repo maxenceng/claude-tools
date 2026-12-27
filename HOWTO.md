@@ -167,7 +167,7 @@ this in when we merged" is answered by the issue's timeline.
 /ticket refine 14   # the questions, the model decision, the criteria
 /ticket start 14    # branch, then implement test-first
 /ticket design 14   # frontend only: critique, pick a move, repeat until done
-/ticket review 14   # make verify, architecture review, code review, PR
+/ticket review 14   # make verify, three independent reviews, PR
 /ticket respond 14  # act on PR comments; repeat as often as needed
 /ticket done 14     # after merge; notes, retro, ADR if warranted
 
@@ -353,7 +353,7 @@ types and `make` targets that do not exist. A Rust project on Laravel Rust gets
 `ddd-backend-rust` instead, but no template scaffolds one, and its API notes track a 0.x beta
 that may have moved on. Install it, then delete or rewrite that skill
 rather than letting it answer confidently and wrongly. `project-retro`,
-`architecture-reviewer` and `codebase-explorer` travel fine.
+`criteria-reviewer` and `codebase-explorer` travel fine.
 
 **`/ticket` leans on outside plugins, and fails quietly without them.** The general code
 review goes to `code-review` or `pr-review-toolkit`, and frontend tickets go through

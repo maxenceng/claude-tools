@@ -15,18 +15,22 @@ reach GitHub.
    The capture step boots the application, so it needs whatever the application needs to
    start. When it fails and `make ci` did not, read `.github/workflows/` before assuming
    the branch is fine.
-3. Dispatch `architecture-reviewer` for the modelling: does the behaviour sit where the
-   ticket said it would, and does the language hold? Hand it the ticket's *Model
-   decision* and the diff, so it reviews against what was decided rather than against
-   taste.
-4. Then run a general code review for correctness — `/code-review`, or the
-   `pr-review-toolkit` reviewers. This plugin ships no general reviewer on purpose. They
-   are separate reviewers with separate jobs; collapsing them buries the modelling
-   findings in style noise.
+3. Dispatch two reviewers together. They have separate jobs, so keep their reports apart:
 
-   For a diff touching `frontend/**`, add a third: invoke the `impeccable:impeccable`
+   - `architecture-reviewer`, for the modelling and the conventions: does the behaviour sit
+     where the ticket said it would, does the language hold, does the code follow the `ddd-*`
+     skill for its stack? Hand it the ticket's *Model decision* and the diff, so it reviews
+     against what was decided rather than against taste.
+   - `criteria-reviewer`, for whether the ticket was met. Hand it the ticket's text without
+     *Notes*, and the command that prints the diff. Add nothing about how the work was built
+     or which criteria you believe are met: its value is that it does not know.
+4. Then run a general code review for bugs only — `/code-review`, or the
+   `pr-review-toolkit` reviewers — and tell it to leave conventions and modelling alone. This
+   plugin ships no general reviewer on purpose.
+
+   For a diff touching `frontend/**`, add another: invoke the `impeccable:impeccable`
    skill with `audit`, scoped to the changed frontend files. Design quality is its own
-   axis and neither of the other two reads for it. When the diff lays out figures, tables
+   axis and none of the others reads for it. When the diff lays out figures, tables
    or a dashboard, also check it against the *Signs of a generated dashboard* table in
    `${CLAUDE_PLUGIN_ROOT}/skills/ddd-frontend/references/data-display.md` and the four
    states' appearance in `ddd-frontend`'s `SKILL.md`; impeccable reads neither.
@@ -47,16 +51,15 @@ reach GitHub.
    decision does explain, a field an ADR keeps off or a non-colour marker added, goes in
    the PR as kept on purpose, so the human does not flag it again.
 
-   Read the diff's scope against *Model decision* too. Behaviour the decision did not
-   mention, a new pane, a new key, a changed focus rule, gets its ADR or a *Notes* line
-   now, before the PR. Recording it at `done` comes after the human has already reviewed
+   Behaviour `criteria-reviewer` lists as not asked for, a new pane, a new key, a changed
+   focus rule, is removed or gets its ADR or a *Notes* line now, before the PR. Recording it at `done` comes after the human has already reviewed
    it unexplained.
 
-   Scope both, because a reviewer is a cold start: it re-reads what this session already
+   Scope the general review, because a reviewer is a cold start: it re-reads what this session already
    knows, and it costs the running sum of everything it opens rather than the last file.
    Name the files the correctness review should read and tell it not to open the whole
-   branch diff. On a second round, skip `architecture-reviewer` where the modelling has
-   not moved — re-reviewing what did not change buys the same report at full price.
+   branch diff. On a second round, dispatch only the reviewers whose findings led to a change
+   — re-reviewing what did not change buys the same report at full price.
 5. Act on what came back before pushing, and do not stop to ask.
 
    A finding with one obvious fix and no design choice gets fixed here, together with the
@@ -114,7 +117,8 @@ reach GitHub.
      tree, a diff-shaped sketch of the package layout or the flow, or a few lines of
      pseudocode. Not a file list; the diff already is one.
    - **Criteria** — each acceptance criterion, ticked or not, with what demonstrated it:
-     the test that now passes, the command output, a screenshot for a frontend change.
+     the test that now passes, the command output, a screenshot for a frontend change. Where
+     `criteria-reviewer` judged one anything but met and you did not change the code, say why.
    - **Merge danger** — a one-way or two-way door (a migration, a removed endpoint or a
      published contract is one-way), and the blast radius in a word or two. The reviewer
      spends their care where this says to.
