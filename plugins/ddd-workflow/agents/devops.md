@@ -37,6 +37,12 @@ nothing about a file it was never told about, and passes. Grep `scripts/check-*`
 sibling file's name and add the new one beside it, then watch the guard fail on that
 file once before trusting it.
 
+A guard script tells "nothing found" apart from "could not look". A read that failed or was
+interrupted also gives empty output, and `if list_things | grep -q x` takes that as "no x" and
+skips the check, even under `pipefail`. Read into a variable first and stop on failure
+(`found=$(list_things) || fail ...`), then test what it holds. Watch the guard refuse once
+with the read made to fail.
+
 Pin versions — action refs, base images, tool versions. An unpinned pipeline changes
 behaviour on days you did not touch it, and debugging that is miserable.
 
