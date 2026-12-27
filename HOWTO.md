@@ -25,7 +25,8 @@ is judgement.
 /plugin marketplace add maxenceng/claude-tools
 ```
 
-The marketplace is `maxence-tools`; the plugin inside it is `ddd-workflow`.
+The marketplace is `maxence-tools`. `ddd-workflow` is the plugin this guide covers; `ideation`
+and `memory-sync` are optional and described in `README.md`.
 
 For the design loop and the endpoint atlas, add two more:
 
@@ -37,6 +38,12 @@ bash plugins/ddd-workflow/scripts/archify-chrome.sh   # the Chrome archify's bro
 # optional: the frontend skill uses these when installed
 npx skills add vercel-labs/agent-skills@vercel-react-best-practices -g
 npx skills add vercel-labs/agent-skills@vercel-composition-patterns -g
+```
+
+`/wayfinder` and `/improve-architecture` also need Matt Pocock's skills:
+
+```bash
+claude plugins install mattpocock-skills
 ```
 
 `/ticket`, `/wayfinder` and `/debt` work tickets on GitHub Issues through the `gh` CLI, so
@@ -117,11 +124,12 @@ and a new domain model at the same time is how people end up abandoning the scaf
 
 `training` ships as a worked example (ADR 0008 in the template) — delete it, or rename it
 into your own first context, whichever comes first; either way it demonstrates the
-outbound-client pattern, not persistence or an HTTP endpoint. Once your own context uses
-`@Service`, `@Repository` and a controller, delete `src/test/resources/archunit.properties`:
-it exists only so the architecture rules tolerate a project where nothing does yet, and
-`training` alone doesn't retire it. Once something does, you want the strict default back,
-because a rule that suddenly matches nothing is telling you something.
+outbound-client pattern and one HTTP read, `GET /api/courses/popularity`, not persistence.
+Once your own context uses `@Service`, `@Repository` and a controller, delete
+`src/test/resources/archunit.properties`: it exists only so the architecture rules tolerate
+a project where nothing does, which is what you have after deleting `training`. Once
+something does, you want the strict default back, because a rule that suddenly matches
+nothing is telling you something.
 
 And write the `## What this is` brief at the top of `CLAUDE.md`, replacing the four
 prompts it ships with. Everything else in a generated project describes how to build;
@@ -163,6 +171,8 @@ this in when we merged" is answered by the issue's timeline.
 /ticket respond 14  # act on PR comments; repeat as often as needed
 /ticket done 14     # after merge; notes, retro, ADR if warranted
 
+/wayfinder <effort>         # an effort too big for one ticket, as a map of decisions
+/improve-architecture       # modules worth deepening, then questions on the one you pick
 /debt                       # the ledger: limits this project chose to live with
 /find-duplication           # copy-pasted code, and whether it is worth extracting
 /onboard                    # re-read the project and refresh its architecture docs

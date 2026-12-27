@@ -45,7 +45,7 @@ example before.
 | Agent | Purpose | Model |
 |---|---|---|
 | `codebase-explorer` | Reads widely, reports briefly. Keeps exploration out of the main context. | haiku |
-| `backend-ddd` | Backend features inside a bounded context. | opus |
+| `backend-ddd` | Backend features inside a bounded context. | sonnet |
 | `frontend` | React/TypeScript against the generated API client. | sonnet |
 | `devops` | CI, containers, build tooling. | sonnet |
 | `architecture-reviewer` | Modelling review only — boundaries, invariants, vocabulary. | opus |
@@ -71,6 +71,10 @@ the change fits the domain model.
   `frontend/src/training/` is the worked example it describes, and `architecture.test.ts`
   enforces the import rules. It uses Vercel's `vercel-react-best-practices` and
   `vercel-composition-patterns` skills when they are installed.
+- `domain-modeling` — challenges a context's vocabulary while you design, and writes terms to
+  `docs/glossary.md` and decisions to `docs/adr/` as they settle.
+- `codebase-design` — shared vocabulary for deep modules: where a seam goes, what an
+  interface hides.
 - `project-retro` — turns repeated work, repeated corrections, and duplicated code into
   build checks, Make targets, hooks or skills.
 
@@ -87,6 +91,9 @@ the change fits the domain model.
   every step reaches GitHub through the plugin's one `scripts/ticket-tracker`, and the merged
   PR's `Closes #n` closes it. Each step names the agent or skill that owns it, so the reviewers are
   dispatched rather than suggested.
+- `/wayfinder` — for an effort too big or too vague for one ticket: chart it as a map of
+  decision tickets on GitHub Issues, then resolve them one at a time. Needs the
+  `mattpocock-skills` plugin.
 - `/trace-endpoint` — trace one endpoint from controller to adapter and write its sequence
   diagram to `docs/endpoints/`: Mermaid in Markdown for GitHub, and an
   interactive archify HTML beside it. `/ticket done` runs it on every endpoint the ticket
@@ -94,6 +101,8 @@ the change fits the domain model.
   moved since.
 - `/onboard` — understand a project and refresh its architecture docs.
 - `/find-duplication` — run the duplication detectors and propose extractions worth making.
+- `/improve-architecture` — scan for modules worth deepening, report them as HTML, then
+  question you through the one you pick. Needs the `mattpocock-skills` plugin.
 - `/debt` — collect the limits this project chose to live with, from `deferred:` markers in
   code, ADR *Consequences* and ticket *Notes* (read from the issues), into one ledger. A deferral written down in
   three places is written down nowhere.
@@ -105,6 +114,10 @@ React frontend, containing one minimal worked-example context (`training`, ADR 0
 template) and no other business logic. This is the readable, buildable source:
 `make verify` — the whole pipeline — passes on it directly. Keep it that way, because
 scaffolding that fails on first run gets deleted rather than fixed.
+
+It is an example to start an application from, not a production-ready base: it ships no
+authentication, database migrations, observability or dependency updates. Add what your
+application needs before you deploy it.
 
 `templates/spring-ddd-archetype/` — a Maven archetype **generated from** that template by
 `scripts/build-archetype.sh`. It is what you actually start projects from, because it
@@ -132,6 +145,23 @@ to background researchers, as wayfinder does with its research tickets.
 
 [`plugins/ideation/README.md`](plugins/ideation/README.md) has the full guide, plus the
 evidence and formal arguments for each lever, what is not proven, and how to measure it.
+
+## Memory plugin
+
+```bash
+/plugin install memory-sync@maxence-tools
+```
+
+`memory-sync` mirrors Claude Code's memory files into a self-hosted Qdrant collection, so
+`/memory search <query>` finds a memory by meaning across every project. The files stay the
+source of truth. `/memory sync-docs <project-path>` does the same for one project's glossary,
+ADRs and tickets, in a collection of its own. All of it needs `QDRANT_URL`, `QDRANT_API_KEY`
+and `EMBEDDINGS_URL` in the environment.
+
+Its hooks sync at the end of a session and remind Claude to save what is worth keeping: after
+a command reads PR feedback, `/ticket respond` included, and across a compaction, where the
+summary lists what is unsaved and Claude saves it when the session resumes. The reminders
+need no Qdrant.
 
 ## Design rules for anything added here
 
@@ -170,7 +200,9 @@ an outside reference with its plugin: `verify-plugin.sh` accepts a `plugin:` pre
 declared dependency and lists it, and rejects a bare name this plugin does not define,
 because unqualified there is no way to tell deliberate reuse from a typo.
 
-Two dependencies are new with the design loop and the atlas. Impeccable is a plugin and
+`/wayfinder` and `/improve-architecture` call skills of the `mattpocock-skills` plugin:
+`claude plugins install mattpocock-skills`. Two dependencies are new with the design loop
+and the atlas. Impeccable is a plugin and
 is declared like the others: `/plugin marketplace add pbakaus/impeccable`, then
 `/plugin install impeccable@impeccable`. Archify is a
 skill, not a plugin — `npx skills add tt-a1i/archify -g` — so `verify-plugin.sh` names it
