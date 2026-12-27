@@ -169,6 +169,10 @@ need no Qdrant.
 can check should be a test, not a sentence in an agent prompt. Tests fail; prose is
 advisory and is re-read on every request whether relevant or not.
 
+**A new rule has to earn its place.** It replaces an existing rule, becomes a lint or a test,
+or comes from a mistake seen at least twice. Anything else stays in the memory of the project
+that found it until it recurs. `/ticket done` applies this at every close.
+
 **Keep agent descriptions short.** Every description sits in the system prompt on every
 request across every project. The body can be long — it loads only on invocation.
 

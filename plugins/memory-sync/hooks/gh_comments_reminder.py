@@ -38,7 +38,7 @@ def main():
                         "whether any of it is a correction, a confirmed non-obvious decision, or "
                         "a new convention worth saving to memory (per the auto-memory system "
                         "prompt) - not just the comments' content, but how this human reviews and "
-                        "what they push back on."
+                        "what they push back on. Date any claim about the code and name its commit."
                     ),
                 }
             }

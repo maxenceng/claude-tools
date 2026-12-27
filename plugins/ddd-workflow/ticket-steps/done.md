@@ -67,20 +67,22 @@ reach GitHub. This step runs after the merge. Its first move is `ticket-tracker 
    `ticket-tracker pr-create --title "<the change, in words>" --body-file <file> --refs <n>`: it
    closes nothing, since the issue is already closed, and a body with a closing keyword is refused.
    Open that PR only if these steps changed files; with no change there is no branch and no PR.
-8. Ask whether this ticket taught `ddd-backend`, another shared skill, or an agent's
-   instructions something worth keeping — a convention this project only discovered under
-   review, a pattern an ADR here now documents generally rather than for this project alone.
-   If so, carry it back into the `claude-tools` repo, in its own change: edit the plugin
-   source and bump its `plugin.json` version, never the installed copy under
-   `~/.claude/plugins/cache/`. A cache edit is invisible to every other project using the
-   plugin and is overwritten by the next update or reinstall, which is exactly how a shared
-   skill silently falls behind the projects it is meant to guide.
+8. Sort what the ticket taught. List each review correction, each convention found and each
+   approach rejected. For each workaround, retry or blocked step, add the answer to "what would
+   have made this easier?". Then look for an earlier sighting of each: `memory_search` when the
+   `memory-sync` plugin is connected, otherwise a grep of `~/.claude/projects/*/memory/`.
 
-   A case that came up only once still gets asked about. It is not dropped because it fell
-   short of step 4's threshold. List each one: a review correction made once, a convention
-   found once, an approach rejected once. Ask the user about each case as its own question,
-   with the comment or commit it came from. Offer three answers: carry it into a named
-   shared skill, keep it in this project, or drop it. Do not batch the cases into one
-   yes/no, and do not pre-filter the ones that look too small. Deciding whether a one-off
-   generalises is the user's call. A correction the next project will hit again looks just
-   like a one-off the first time.
+   A lesson enters a shared skill or an agent's instructions only when one of these holds:
+
+   - **A check can hold it.** Write the lint rule, test or script instead of the sentence.
+   - **It replaces a rule.** The same edit removes or rewrites the one it supersedes.
+   - **It has happened twice**, on separate tickets or projects. Name both.
+
+   Ask the user about each one that qualifies as its own question, with the comment or commit
+   it came from: carry it into the named place, keep it in this project, or drop it. Carrying
+   it means its own change in the `claude-tools` repo with a `plugin.json` version bump, never
+   an edit under `~/.claude/plugins/cache/`, which the next update overwrites.
+
+   Save every other lesson to this project's memory with the ticket number and the date, so
+   that a second sighting is recognised. List those in the report, one line each, without a
+   question; the user can still promote one.
