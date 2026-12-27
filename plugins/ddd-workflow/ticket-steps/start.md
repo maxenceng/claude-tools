@@ -20,7 +20,8 @@ Then:
    existed (`"existing": true`), or a local branch of that name is already there, diff it against main
    before reusing it: an abandoned attempt that forked long ago will bring deleted files back. Rename
    it aside (`<n>-stale-<date>`), say so in one line, and branch fresh.
-3. Dispatch the agent for what the ticket touches, from the Delegation table below, and
+3. For a `fix` ticket, get the failing command of step 4 first, and hand it over with the ticket.
+   Dispatch the agent for what the ticket touches, from the Delegation table below, and
    tell it to work test-first and domain outwards: write one failing test, run it and see
    it fail for the reason the test names — a test that passes on first run proves
    nothing — then the least code that turns it green, then the next test. One test at a
@@ -52,8 +53,15 @@ Then:
    fakes only repeat what you believed.
 4. Write the boundary case first where the ticket has one. A rule tested only in the
    middle of its range passes with an off-by-one in it.
-   A `fix` ticket reproduces its failure before any code changes, and records the command
-   and what it printed for the PR. Pick the form of the command that cannot act: no
+   A `fix` ticket starts with one command that fails on the symptom the ticket reports, not on
+   a failure near it, in seconds and with the same verdict each run. Run it before anyone
+   names a cause: a theory made by reading code is how the wrong cause gets fixed. For an
+   intermittent failure, repeat the trigger until it fails often enough to judge a fix by. Cut
+   the input down to what still fails, then write down several causes, each with what would
+   prove it wrong, and test one at a time. If no such command can be built, stop: say what was
+   tried and what access or captured output would make it possible.
+   That failure becomes the regression test. Record the command, what it printed before and
+   after, and the confirmed cause for the PR. Pick the form of the command that cannot act: no
    arguments, a dry run, a throwaway directory. A reproduction that runs the real step can
    write the very state the fix is about, and then the evidence is gone.
 5. If the API surface changed, recapture the schema: `make run`, `make openapi`,
