@@ -45,6 +45,11 @@ Then:
    cannot be run, write that the code relies on the reading unrun and what a wrong reading
    would cost. A reading `refine` flagged and `start` built on silently is no longer flagged
    for anyone.
+   Where the change drives a program the project does not own, run the finished build against
+   the real one before `review`, on throwaway data, and run it twice: the second run shows what
+   the first left behind. Write what was run and what it showed into *Notes*. An observation
+   made before building does not cover this, since it ran the program and not your code, and
+   fakes only repeat what you believed.
 4. Write the boundary case first where the ticket has one. A rule tested only in the
    middle of its range passes with an off-by-one in it.
    A `fix` ticket reproduces its failure before any code changes, and records the command
