@@ -169,7 +169,7 @@ this in when we merged" is answered by the issue's timeline.
 /ticket run 14      # start, then review, up to the open PR; asks you what they need
 /ticket start 14    # branch, then implement test-first
 /ticket design 14   # frontend only: critique, pick a move, repeat until done
-/ticket review 14   # make verify, three independent reviews, PR
+/ticket review 14   # make verify, try it as a user would, three independent reviews, PR
 /ticket respond 14  # act on PR comments; repeat as often as needed
 /ticket done 14     # after merge; notes, retro, ADR if warranted
 
@@ -200,6 +200,11 @@ carries on with your answers. Once the PR is open you are asked its `Open` point
 skip stays on the PR. It stops after `start` when a frontend ticket's look is not settled (run
 `/ticket design`, then `run` again), stops when a step fails, and never merges. The separate
 verbs still work on their own, and running `run` again picks up from the ticket's status.
+
+`review` also uses what was built. `docs/user-actions.md` lists what a user can do and the command
+that tries each one; the rows a change touches are run on the branch, and the output goes in the
+PR under *Tried*. It asks before running anything that starts a program you did not write, downloads
+something or touches real data.
 
 `respond` is the one that repeats. Leave comments on the PR — inline on a line is best,
 since the file and line come along with the text — then run it. It collects every comment
