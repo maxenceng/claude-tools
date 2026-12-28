@@ -249,9 +249,17 @@ two names for one concept quietly split the model in half.
 **What a failing architecture rule means.** Usually the code is wrong. Occasionally the
 rule is. Choosing "the rule is wrong" means writing an ADR — which is the point: it makes
 reversing a decision deliberate rather than convenient.
+A generated project asks you before Claude edits a rule file (`ArchitectureTest`,
+`ModularityTest`, the ESLint config and rules, `tsconfig.json`), through a file tool or a shell
+command that names it. Say no when the edit only makes a failure go away.
 
 **Which review findings to accept.** The reviewers are advisory, and are meant to be
 argued with.
+
+**Whether work is thrown away.** A generated project refuses Claude the git commands that
+discard work for good: `reset --hard`, `clean -f`, a forced push without `--force-with-lease`,
+restoring the whole tree, `stash clear`. Run one yourself with `!` when you mean it. The list is
+`deny` in `.claude/settings.json`; it matches the usual spellings and is not a sandbox.
 
 **Scope.** An agent will keep building. Deciding what *not* to do stays yours.
 

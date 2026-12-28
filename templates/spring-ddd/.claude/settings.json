@@ -8,6 +8,30 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(npm run:*)"
+    ],
+    "deny": [
+      "Bash(git reset *--hard*)",
+      "Bash(git -C * reset *--hard*)",
+      "Bash(git clean -*f*)",
+      "Bash(git -C * clean -*f*)",
+      "Bash(git push *--force)",
+      "Bash(git -C * push *--force)",
+      "Bash(git push *--force *)",
+      "Bash(git -C * push *--force *)",
+      "Bash(git push -f*)",
+      "Bash(git -C * push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git -C * push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git -C * push * +*)",
+      "Bash(git checkout .)",
+      "Bash(git -C * checkout .)",
+      "Bash(git checkout *-- .)",
+      "Bash(git -C * checkout *-- .)",
+      "Bash(git restore .)",
+      "Bash(git -C * restore .)",
+      "Bash(git stash clear)",
+      "Bash(git -C * stash clear)"
     ]
   },
   "hooks": {
@@ -28,6 +52,15 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/guard-generated.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/guard-rule-files.py\""
           }
         ]
       }
