@@ -94,7 +94,8 @@ fits the domain model and this plugin's conventions, and whether it does what it
   A ticket is a GitHub issue named by its number, with labels for status, context and type;
   every step reaches GitHub through the plugin's one `scripts/ticket-tracker`, and the merged
   PR's `Closes #n` closes it. Each step names the agent or skill that owns it, so the reviewers are
-  dispatched rather than suggested.
+  dispatched rather than suggested. `run` takes a refined ticket through `start` and `review`
+  in a fresh context each, relays their questions to you, and stops at the open PR.
 - `/wayfinder` — for an effort too big or too vague for one ticket: chart it as a map of
   decision tickets on GitHub Issues, then resolve them one at a time. Needs the
   `mattpocock-skills` plugin.

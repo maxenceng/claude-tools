@@ -1,6 +1,6 @@
 ---
 description: Work a ticket end to end — capture it, refine it, start it, review it, close it
-argument-hint: "[new <description> | refine <number> | start <number> | design <number> | review <number> | respond <number> | done <number>] (no args: show the board)"
+argument-hint: "[new <description> | refine <number> | start <number> | run <number> | design <number> | review <number> | respond <number> | done <number>] (no args: show the board)"
 ---
 
 A ticket is a GitHub issue, named by its number. Its status, context and type are labels
@@ -21,10 +21,10 @@ with number, title and context. Say which one is in progress, say plainly that a
 cannot be started until it has been through `refine`, and list any ticket under `unreadable` with its
 reason. Stop there.
 
-Otherwise dispatch on the first word — one of `new`, `refine`, `start`, `design`, `review`,
-`respond`, `done` — by reading `${CLAUDE_PLUGIN_ROOT}/ticket-steps/<word>.md` and following
+Otherwise dispatch on the first word — one of `new`, `refine`, `start`, `run`, `design`,
+`review`, `respond`, `done` — by reading `${CLAUDE_PLUGIN_ROOT}/ticket-steps/<word>.md` and following
 it. Read that one file and no others: the steps do not share instructions at runtime, and
-loading the six that are not running is most of what this command used to cost.
+loading the ones that are not running is most of what this command used to cost.
 
 A ticket is captured cheaply and analysed later. `new` writes down what someone said and
 asks almost nothing; `refine` is where the questions, the modelling and the acceptance
@@ -40,6 +40,7 @@ Each verb is a session boundary, and starting one in a fresh session is the chea
 The issue carries the criteria and the model decision, the ADRs carry the reasoning, the
 PR carries the review — so a new session begins this command knowing everything it needs,
 while a continuing one drags every earlier verb's transcript into every tool call it makes.
+`run` does this for you: it gives `start` and `review` a subagent each and only relays questions.
 Stay in the same session while a verb is unfinished, and while a dispatched agent still has to
 report back: its result arrives in the session that dispatched it and nowhere else.
 
