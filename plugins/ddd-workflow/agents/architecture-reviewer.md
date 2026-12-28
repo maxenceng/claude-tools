@@ -71,7 +71,7 @@ cannot know an input the command will have, it should say so rather than guess.
 ## Conventions
 
 Invoke the skill for what the diff touches: `ddd-backend` for Spring, `ddd-backend-rust` for
-a `Cargo.toml` depending on `laravel-rust`, `ddd-frontend` for `frontend/**`. Open one of its
+a Cargo project, `ddd-frontend` for `frontend/**`. Open one of its
 references only when the diff touches that subject. Check the changed lines against it, and
 nothing the diff left alone.
 
