@@ -86,7 +86,13 @@ the conversation does.
 
    On a frontend ticket, map design comments to moves first; see *Design feedback* below.
 
-5. Apply every item, then run `make verify` once — not after each fix. The items were
+5. Where a correction would apply to the next change as well, ask whether a check could have made it:
+   a lint rule, an architecture test, a script `make verify` runs. If so, add the check with the fix,
+   and see it fail on the code as it was before. Leave it out, and name the check in the reply for
+   `/ticket done` to pick up, when it needs a new tool, fails on code outside this PR, or would also
+   refuse code that is right.
+
+   Apply every item, then run `make verify` once — not after each fix. The items were
    checked against the code in step 3; a full pipeline run per comment buys the same
    evidence several times over. Run the one test an item touches while working it if
    you need the signal. Then commit the whole answer as one change and push it to the
