@@ -195,3 +195,30 @@ record pattern alike, in main and test sources. PMD's `UseExplicitTypes` only co
 first. It misses a record pattern's `var`, and PMD usually does not read `src/test`. A
 short script over the sources closes the gap. It has to skip `var` inside comments and
 strings, and `var` used as a variable name.
+
+## Visibility
+
+A member with no modifier is package-private, not public. Before acting on a request to
+make public members "explicit", or to narrow them, check which members are actually
+public. Reading "no modifier" as public turns a narrow rule into a codebase-wide rewrite
+of modifiers.
+
+**A static `String` field is `private`**, in `src/main` and `src/test`. A string constant
+reachable from outside its class becomes part of that class's surface without anyone
+deciding it should. A `String` constant declared in an interface counts too, because the
+language makes it `public static` without the words being written. A `static String`
+*method* is not a field and stays allowed.
+
+There is one exception, a **constants holder**: a `final` class with only `static final
+String` constants and a private constructor, whose constants are package-private and
+never `public`. It exists because an annotation attribute accepts only a compile-time
+constant (`@WorkflowImpl(taskQueues = …)`, Feign's `@Param`), so a method or enum cannot
+replace it when several classes of one package share the value. Keep the holder in the
+package that reads it. A business class never gets the exception. A test that needs one
+of its string values declares its own copy, and the stub it sets up still pins what
+production sends. A fixture exposes its values through methods, not `public static`
+fields.
+
+Enforce it with a test that reads source. Bytecode does not record whether an interface
+constant's modifiers were written, and a holder can only be recognised by the shape of
+its source.
