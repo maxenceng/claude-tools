@@ -332,7 +332,7 @@ Yours, and it is about five minutes of material:
 - `docs/adr/` — why things are as they are
 - GitHub Issues — what is in flight
 
-Not yours: `skills/ddd-backend/SKILL.md`, several hundred lines written for the agent.
+Not yours: `skills/ddd-backend/`, written for the agent.
 That asymmetry is the design — prose for the machine, enforcement for the build, a small
 honest surface for you.
 

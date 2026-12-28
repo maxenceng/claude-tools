@@ -248,3 +248,18 @@ countries per currency is the ordinary case, so the model was wrong, not the
 configuration. The fix: the first configured country wins per store, and the currency is
 replaced once from all its countries. A comment telling the operator what not to configure
 is a bug report written in the wrong place.
+
+## Sealed types and collections
+
+**A sealed type has at least one variant carrying data.** A set of empty records is just a
+flag, and an enum that restates an existing one adds a translation switch with nothing
+behind it. If the value collapses from a type you already have (a CI result is the worst
+check's outcome), derive it from that type and return `Optional` when there is nothing.
+Add a new tag-only type only for a distinction no existing type makes.
+Before adding one, name the existing type it is not. A type whose value changes whenever
+another type's does is a restatement even without a translation switch. A zoom that ends on
+every focus move is a `boolean` plus the focus, not a `Zoom` enum listing the panes.
+
+**Things keyed by their own id are a list, not a map.** When each element already carries
+its id, hold a `List<Thing>` and answer `of(id)` with an `Optional`; a `Map<Id, Thing>`
+stores the id twice and leaves every caller to unwrap `get` into `Optional.ofNullable`.

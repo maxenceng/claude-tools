@@ -129,7 +129,7 @@ decide the fate of guards that already exist, rather than proposing new ones. "N
 this happens" is the trigger for asking whether each one earns its keep, not a rule that
 every unevidenced guard found gets a "removed" criterion: one whose own effect already
 fails loud, or one guarding data the domain already treats as optional, can be evidence-free
-and still correct to keep. `ddd-backend`'s *Frequent mistakes* has the carve-outs; write the
+and still correct to keep. `ddd-backend`'s `references/frequent-mistakes.md` has the carve-outs; write the
 criterion — remove, or keep with the reasoning going to an ADR — per guard, not by template.
 
 Leave the title alone unless the questioning changed what the ticket is about. It is the

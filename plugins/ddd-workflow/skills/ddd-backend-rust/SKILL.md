@@ -8,8 +8,8 @@ description: Conventions for writing backend code in a DDD/hexagonal Rust projec
 The Spring Boot counterpart is `ddd-backend`. The modelling judgement is the same in both
 — where a rule lives, what a port is for, why a context holds only its core — and this
 document restates only what changes in Rust and in this framework. Read `ddd-backend`'s
-*Modelling* and *Application layer* sections for the reasoning; read this one for the
-shapes.
+*Modelling* section, and its `references/modelling.md` and `references/application.md` for the
+reasoning; read this one for the shapes.
 
 Laravel Rust is a 0.x beta (first released 2026-12-01). Its APIs may break between
 releases. `references/laravel-rust-api.md` lists the calls this document relies on and
@@ -375,8 +375,8 @@ Name a repository for the port it implements, not for the technology behind it.
 you write OAuth, signing or retry logic yourself, look for it in the framework's HTTP
 client or a maintained crate.
 
-**Every call to an external program has a time limit**, beside the two rules in `ddd-backend`
-§ *Adapters*. `Command::output()` waits for good, so a tool that hangs hangs the caller, and
+**Every call to an external program has a time limit**, beside the two rules in `ddd-backend`'s
+`references/adapters.md`. `Command::output()` waits for good, so a tool that hangs hangs the caller, and
 a status query (`--help`, a process list) is no safer than a long job. Run it through one
 shared helper that kills the child at the limit and returns a timeout error. Test the helper
 with a script that never exits.
@@ -488,7 +488,7 @@ filtered out.
 
 ## Frequent mistakes
 
-`ddd-backend` § *Frequent mistakes* applies in full. The ones specific to this stack:
+`ddd-backend`'s `references/frequent-mistakes.md` applies in full. The ones specific to this stack:
 
 - A missing `pub mod` line. Rust drops the file without a warning, including its
   `#[singleton]`, `#[listener]` and tests.
