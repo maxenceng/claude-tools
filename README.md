@@ -61,11 +61,11 @@ fits the domain model and this plugin's conventions, and whether it does what it
 - `ddd-backend` — conventions for aggregates, ports, adapters, error handling, the
   OpenAPI contract, tests and comments. Loaded when writing backend code, not on every
   request.
-- `ddd-backend-rust` — the same conventions for a Rust backend on Laravel Rust (0.x beta)
-  with Inertia pages: contexts as modules, ports as `#[async_trait]` traits bound in the
-  container, `#[model]` rows as persistence adapters, one `DomainErrorStatus` → HTTP
-  mapping, and a source-reading architecture test. `backend-ddd` picks it when `Cargo.toml`
-  depends on `laravel-rust`. There is no Rust template yet.
+- `ddd-backend-rust` — the same conventions for Rust: contexts as modules, ports as traits,
+  one error enum per context, adapters that run programs or touch files, and a source-reading
+  architecture test. `backend-ddd` picks it for any Cargo project. What is specific to Laravel
+  Rust (0.x beta) with Inertia pages is in one reference, read only when `Cargo.toml` depends on
+  `laravel-rust`. There is no Rust template yet.
 - `ddd-frontend` — the frontend's counterpart: a context's folder, its query hooks and
   keys, how a ProblemDetail becomes a UI state, and MSW tests per state, with screens built
   from an in-house design system, copy through i18n, and ESLint enforcing both. The template's

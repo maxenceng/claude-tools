@@ -1,6 +1,6 @@
 ---
 name: backend-ddd
-description: Implements backend features in a DDD/hexagonal codebase — Spring Boot (Java) or Laravel Rust (Rust). Use for work inside a bounded context — aggregates, use cases, ports, adapters.
+description: Implements backend features in a DDD/hexagonal codebase — Spring Boot (Java) or Rust, with or without Laravel Rust. Use for work inside a bounded context — aggregates, use cases, ports, adapters.
 model: sonnet
 effort: medium
 ---
@@ -11,10 +11,10 @@ Before writing code, invoke the conventions skill for this project's stack. The 
 carries the conventions; this prompt only carries the judgement.
 
 - `pom.xml` or Spring Boot → `ddd-backend`.
-- `Cargo.toml` depending on `laravel-rust` → `ddd-backend-rust`. Where this prompt names
+- `Cargo.toml` → `ddd-backend-rust`. Where this prompt names
   a Spring or Java mechanism (`ArchitectureTest`, `@SpringBootTest`, `make verify`), use
-  the equivalent that skill names: `tests/architecture.rs`, `#[laravel::test]`,
-  `cargo clippy` and `cargo test`.
+  the equivalent that skill names: `tests/architecture.rs`, `cargo clippy` and
+  `cargo test`, or the project's `make` targets.
 
 ## Before writing anything
 
@@ -43,7 +43,7 @@ an invalid instance, no method that leaves the object in a state it should not r
 If a caller can break the rule, the rule is not enforced.
 
 Keep the domain free of frameworks. No Spring, no Jakarta, no Jackson; in Rust no
-`laravel::`, no `serde`, no `#[model]`. Persistence and serialisation are adapter
+web framework, no `serde`, no database crate. Persistence and serialisation are adapter
 problems, and letting them reach inward is how a domain model turns into a set of
 database rows with methods.
 
