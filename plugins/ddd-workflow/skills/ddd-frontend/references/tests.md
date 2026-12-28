@@ -171,3 +171,13 @@ Every state a component renders, and every status the endpoint documents. Not: t
   without being told about it (`i18n.md`).
 - **A local lint rule gets a RuleTester test beside it** in `eslint/rules/`, run by vitest
   with the rest (`lint.md`).
+
+## What jsdom cannot show
+
+- jsdom lays nothing out, so a criterion about how a screen looks — a line clamp, an
+  overflow, a wrap — is not proved by a test. What a test can pin is the stylesheet: read
+  the CSS Module and assert the rule and tokens that produce the look (`clamp(…)`,
+  `grid-column`, `overflow-x`). Say in the pull request which criteria rest on that, and
+  tick them only once a screenshot of the rendered screen shows the look.
+- A test helper that imports a Node built-in (`node:fs` to read a stylesheet) is refused
+  outside tests by `architecture.test.ts`, so it never reaches the bundle.
