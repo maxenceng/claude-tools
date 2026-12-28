@@ -43,7 +43,7 @@ putting contexts side by side on a page is their job.
 
 Composition sometimes outgrows those files: one window-level key handler binding every
 context's keys, a screen shown before any context loads. Such a folder goes in a
-`compositionFolders` list, and the test adds one rule: no context and no shared folder
+`compositionFolders` set, and the test holds one rule: no context and no shared folder
 imports a composition folder. A folder a context reads stays shared; a folder that only
 reads contexts joins the composition side. Leaving it as a context would let another
 context import it, and the composition would leak into the parts it composes.
@@ -103,3 +103,35 @@ directions and stop it being a context at all. Keep shared code free of domain w
 anything that speaks one context's language belongs in that context, even if it looks
 reusable — a primitive is `TextField`, never `CourseTitleField`. The locale files are the
 one place a context's words sit in a shared folder, each under that context's namespace.
+
+## The API boundary
+
+Types reach a context by inference from `api`, or by name through `Schema<'Name'>` from
+`src/api/client.ts` — never by redeclaration, and never through a hand-kept list of aliases
+that renames them (`type Ticket = BoardTicketView`). A rename list has to be updated with
+every schema change and tells the reader nothing the generated name does not. Use the name
+the generator gives. A field that is `undefined` at runtime while
+the types insist it exists is a stale schema, every time.
+
+The client never re-derives a rule the domain owns. If a screen needs a value the backend
+computes — whether a thing is overdue, which of several states wins — the response carries
+it as a field. Working it out again from the raw fields writes the rule twice, and the two
+copies drift the first time the domain changes. Missing a field is a backend change, not
+a helper in the context.
+
+## Layout
+
+```
+src/
+├── api/                 the boundary: client.ts, problem.ts, generated/
+├── design-system/       tokens.css, global.css, one primitive per X.tsx + X.module.css, index.ts
+├── i18n/                i18n.ts, i18next.d.ts, locales/<language>/<namespace>.json
+├── test/                MSW server and test setup
+├── <context>/           one per backend bounded context, named like it
+│   ├── queries.ts       <context>Keys, the hook's predicates, one hook per server read
+│   ├── <Feature>.tsx
+│   └── <Feature>.test.tsx
+├── App.tsx
+└── main.tsx
+eslint/                  the project's own lint rules, each with its RuleTester test
+```

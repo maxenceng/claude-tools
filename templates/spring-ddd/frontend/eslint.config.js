@@ -18,6 +18,33 @@ const STYLING_ON_ELEMENTS = {
   message: 'Styling belongs to the design system: compose src/design-system components instead of className or style.',
 }
 
+// A pattern is no easier to read than a magic string, so it is named the same way.
+const NAMED_PATTERNS = [
+  {
+    selector:
+      'Literal[regex]:not(Program > VariableDeclaration > VariableDeclarator > Literal, Program > ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > Literal)',
+    message: 'Name this pattern in a module-level const that says what it matches.',
+  },
+]
+
+const NAMED_VALUE_SETS = [
+  {
+    selector: ':not(TSTypeParameterInstantiation, TSTypeParameter) > TSUnionType > TSLiteralType > Literal[value=/[A-Za-z]/]',
+    message: 'A set of string values is an enum: declare one and compare against its members.',
+  },
+]
+
+const NO_NESTED_FUNCTIONS = [
+  {
+    selector: ':function VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)',
+    message: 'Declare the helper at module level, or make this a class with a private method.',
+  },
+  {
+    selector: ':matches(:function ReturnStatement, ArrowFunctionExpression) > ObjectExpression > Property > :function',
+    message: 'An object of closures is a class: give it private state and methods.',
+  },
+]
+
 const STYLESHEET_IMPORTS = {
   patterns: [
     {
@@ -170,7 +197,13 @@ export default tseslint.config(
 
       'local/no-literal-copy': 'error',
       'local/no-jsx-comments': 'error',
-      'no-restricted-syntax': ['error', STYLING_ON_ELEMENTS],
+      'no-restricted-syntax': [
+        'error',
+        STYLING_ON_ELEMENTS,
+        ...NAMED_PATTERNS,
+        ...NAMED_VALUE_SETS,
+        ...NO_NESTED_FUNCTIONS,
+      ],
       'no-restricted-imports': ['error', STYLESHEET_IMPORTS],
     },
   },
@@ -178,7 +211,8 @@ export default tseslint.config(
   {
     files: DESIGN_SYSTEM,
     rules: {
-      'no-restricted-syntax': 'off',
+      // A union here is a token axis (`tone`, `gap`), so it stays a union.
+      'no-restricted-syntax': ['error', ...NAMED_PATTERNS, ...NO_NESTED_FUNCTIONS],
       'no-restricted-imports': 'off',
     },
   },
@@ -191,8 +225,10 @@ export default tseslint.config(
 
   {
     // A test renders fixture copy and asserts on it; that copy is not the product's.
+    // A `getByText(/…/)` matcher is the assertion itself, so a test's patterns stay inline.
     files: TESTS,
     rules: {
+      'no-restricted-syntax': ['error', STYLING_ON_ELEMENTS, ...NO_NESTED_FUNCTIONS],
       'local/no-literal-copy': 'off',
       // `input.form!`: a test reaching a node it has just rendered fails loudly if it is absent.
       '@typescript-eslint/no-non-null-assertion': 'off',

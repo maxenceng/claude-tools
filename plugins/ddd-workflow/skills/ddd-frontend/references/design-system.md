@@ -242,3 +242,21 @@ installed. Their Next.js and server-component rules do not apply here. One rule 
 `vercel-react-best-practices` is deliberately not followed: `bundle-barrel-imports`. Its
 cost comes from large third-party barrels; `index.ts` re-exports eight local modules that
 Vite bundles and tree-shakes, so its cost is nil.
+
+## Contrast, names, frames and layers
+
+- A new or changed token pair — text or a mark on its ground — meets WCAG AA before review:
+  4.5:1 for text, 3:1 for large text and for marks. Dimmed text is still text. A new fill or
+  tint (a selected card, a status tint) is checked against every ink drawn on it, the
+  dimmest first. A token test that measures each pair keeps the next fill honest.
+- A class in a primitive's CSS Module is named for its role there, never for another
+  primitive: `.pane` inside `Detail`, when `Pane` is a primitive, reads as that primitive.
+  Call it `.frame`.
+- A primitive that only works inside another's frame — a container query reading `cqi`, a
+  context it expects — is not exported from the design system. The frames that supply it
+  are, and the change that adds it adds a test to
+  `architecture.test.ts` refusing any other importer.
+- Stacking is a token scale (`--layer-sticky`, `--layer-overlay`), never a bare `z-index`
+  per stylesheet. A sticky header sits below every dialog and popup, or it covers the
+  field a dialog opened to edit. A row the cursor can reach carries a `scroll-margin-top`
+  of the sticky header's height, so scrolling it into view never parks it under the header.

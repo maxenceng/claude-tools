@@ -223,3 +223,9 @@ before the alert appeared, so a reintroduced default retry fails it.
   wording is not.
 - Do not compare `error.status` in a component. Name the status in `HttpStatus` and ask
   through a predicate.
+
+## Retry after a failed write
+
+A Retry `Button` re-sends a read. After a failed write, offer it only when the write is
+known not to have landed (the server refused it before writing). A write whose call failed
+may have landed, so read the state again and show what is there; a Retry there writes twice.

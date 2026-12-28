@@ -173,3 +173,13 @@ export function useRenameCourse(): UseMutationResult<Schema<'CourseResponse'>, E
   offer the next step (reload, pick another) — see `errors.md`.
 - **Keep the form's draft in `useState`** until success, so a rejected submit loses nothing
   the user typed.
+
+## Reads that refresh, fail or repeat
+
+- A refetch replaces what is shown, never where the user is. Scroll and selection move
+  only on the user's own open or select; a default selection is settled on the first read
+  and kept, not re-derived ("the first row") from every later one.
+- A failed refetch keeps the last answer shown, the failure beside it. A failed read is not
+  an empty one: an item whose ask failed never reads as "none" or drops from the list.
+- A read per row (one request for each item, to join something onto it) runs over the rows
+  drawn — after the cut, the page or the window — never over the whole list they came from.

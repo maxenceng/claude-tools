@@ -51,7 +51,7 @@ it (below).
 
 ## The review, as rules
 
-Three comments in the review became three rules, scoped by file; two more came later:
+Three comments in the review became three rules, scoped by file; three more came later:
 
 | Rule | Fails on | Applies to |
 |---|---|---|
@@ -86,7 +86,7 @@ const NAMED_PATTERNS = [
 ]
 ```
 
-It applies to `src/` outside tests: a `getByText(/…/)` matcher is the assertion itself, and
+It applies to `src/`, the design system included, outside tests: a `getByText(/…/)` matcher is the assertion itself, and
 naming it says nothing more. `new RegExp(…)` is not checked.
 
 A fifth came from "magic string" and "use enums", said four times in one review about sets
@@ -111,6 +111,23 @@ values and pass. Generated types keep their unions: comparing against a member o
 (`view.kind === 'unavailable'`) is checked by the compiler and allowed. Write the selector as
 a child chain, as above. `:has(> …)` matched nothing in ESLint 9, so watch the rule fail on
 a planted union before trusting it.
+
+The sixth refuses a named helper inside another function and an object of closures: what keeps
+state is a class (`state.md`). It applies to tests too, and to the design system.
+
+```js
+// eslint.config.js
+const NO_NESTED_FUNCTIONS = [
+  {
+    selector: ':function VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)',
+    message: 'Declare the helper at module level, or make this a class with a private method.',
+  },
+  {
+    selector: ':matches(:function ReturnStatement, ArrowFunctionExpression) > ObjectExpression > Property > :function',
+    message: 'An object of closures is a class: give it private state and methods.',
+  },
+]
+```
 
 Magic conditions — the review's "avoid magic string and weird conditions" — have no rule.
 `no-magic-numbers` flags every index and every `1`, and is ignored within a week. That one
