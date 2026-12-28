@@ -380,12 +380,21 @@ query($owner: String!, $repo: String!, $n: Int!) {
       body updatedAt
       reviewThreads(first: 100) { nodes { isResolved path line
         comments(first: 20) { nodes { databaseId author { login } body diffHunk } } } }
-      comments(first: 100) { nodes { author { login } body } }
-      reviews(first: 50) { nodes { author { login } state body } }
+      comments(first: 100) { nodes { databaseId author { login } body } }
+      reviews(first: 50) { nodes { databaseId author { login } state body } }
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
     }
   }
 }"""
+
+
+# The human and the agent write from the same GitHub account, so only a mark tells an answer from a comment.
+ANSWER_MARK = "<!-- ticket-tracker answers %s -->"
+ANSWERS = re.compile(r"<!-- ticket-tracker answers (\d+) -->")
+
+
+def marked(body, answered_ids):
+    return body + "\n\n" + "\n".join(ANSWER_MARK % one for one in answered_ids)
 
 
 def pr_feedback(number):
@@ -401,17 +410,41 @@ def pr_feedback(number):
         threads.append({
             "path": thread["path"], "line": thread["line"],
             "anchor": first["diffHunk"].split("\n")[-1],
+            "answered": bool(ANSWERS.search(thread["comments"]["nodes"][-1]["body"])),
             "comments": [{k: v for k, v in c.items() if k != "diffHunk"} for c in thread["comments"]["nodes"]]})
-    return {"ci": rollup["state"] if rollup else None, "threads": threads, "comments": pr["comments"]["nodes"],
-            "reviews": [r for r in pr["reviews"]["nodes"] if r["body"]], "body": pr["body"],
-            "updatedAt": pr.get("updatedAt")}
+    answered = {int(one) for comment in pr["comments"]["nodes"] for one in ANSWERS.findall(comment["body"])}
+    comments = [dict(c, answered=c["databaseId"] in answered) for c in pr["comments"]["nodes"]
+                if not ANSWERS.search(c["body"])]
+    reviews = [dict(r, answered=r["databaseId"] in answered) for r in pr["reviews"]["nodes"] if r["body"]]
+    unanswered = {"threads": [t["comments"][0]["databaseId"] for t in threads if not t["answered"]],
+                  "comments": [c["databaseId"] for c in comments if not c["answered"]],
+                  "reviews": [r["databaseId"] for r in reviews if not r["answered"]]}
+    return {"ci": rollup["state"] if rollup else None, "unanswered": unanswered, "threads": threads,
+            "comments": comments, "reviews": reviews, "body": pr["body"], "updatedAt": pr.get("updatedAt")}
 
 
 def pr_reply(number, comment_id, body_file):
     with open(body_file, encoding="utf-8") as handle:
         body = handle.read().strip()
-    gh("api", "-X", "POST", "repos/{owner}/{repo}/pulls/%s/comments/%s/replies" % (number, comment_id), "-f", "body=" + body)
+    gh("api", "-X", "POST", "repos/{owner}/{repo}/pulls/%s/comments/%s/replies" % (number, comment_id),
+       "-f", "body=" + marked(body, [comment_id]))
     return {"pr": int(number), "comment": int(comment_id)}
+
+
+def pr_comment(number, answers, body_file):
+    """Answer top-level comments and review summaries, which GitHub gives no thread to reply in."""
+    with open(body_file, encoding="utf-8") as handle:
+        body = handle.read().strip()
+    if not body:
+        raise Refusal("the answer is empty")
+    feedback = pr_feedback(number)
+    known = {row["databaseId"] for row in feedback["comments"] + feedback["reviews"]}
+    unknown = [one for one in answers if one not in known]
+    if unknown:
+        raise Refusal("#%s has no top-level comment or review with id %s; a thread is answered with pr-reply"
+                      % (number, ", ".join(map(str, unknown))))
+    url = gh("pr", "comment", str(number), "--body-file", "-", stdin=marked(body, answers) + "\n")
+    return {"pr": int(number), "answers": answers, "url": url.strip()}
 
 
 CLOSING_OR_REFERRING = re.compile(r"\b(?:refs|close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)", re.IGNORECASE)
@@ -437,8 +470,8 @@ def inbox():
         body = feedback["body"] or ""
         pulls.append({"number": pr["number"], "title": pr["title"], "url": pr["url"], "draft": pr["isDraft"],
                       "tickets": sorted({int(n) for n in CLOSING_OR_REFERRING.findall(body)}),
-                      "ci": feedback["ci"], "unresolvedThreads": len(feedback["threads"]),
-                      "comments": len(feedback["comments"]), "reviews": len(feedback["reviews"]), "open": open_items(body)})
+                      "ci": feedback["ci"], "unanswered": sum(map(len, feedback["unanswered"].values())),
+                      "open": open_items(body)})
     closed = gh_json("issue", "list", "--state", "closed", "--label", "status:in-review", "--json", ISSUE_FIELDS,
                      "--limit", LIST_LIMIT)
     return {"pullRequests": pulls,
@@ -774,6 +807,10 @@ def parser():
     verb.add_argument("number")
     verb.add_argument("comment_id")
     verb.add_argument("--body-file", required=True)
+    verb = verbs.add_parser("pr-comment", help="answer top-level comments or review summaries of a pull request, by their ids")
+    verb.add_argument("number")
+    verb.add_argument("--answers", required=True, nargs="+", type=int, metavar="ID")
+    verb.add_argument("--body-file", required=True)
     verb = verbs.add_parser("pr-write-sections", help="replace or drop (null) a pull request's ## sections from JSON on stdin")
     verb.add_argument("number")
     verb.add_argument("--expect-updated-at", required=True)
@@ -828,6 +865,8 @@ def run(args):
         return pr_feedback(args.number)
     if args.verb == "pr-reply":
         return pr_reply(args.number, args.comment_id, args.body_file)
+    if args.verb == "pr-comment":
+        return pr_comment(args.number, args.answers, args.body_file)
     if args.verb == "pr-write-sections":
         return write_pr_sections(args.number, args.expect_updated_at, read_sections_from_stdin(dropping=True))
     if args.verb == "ci-log":

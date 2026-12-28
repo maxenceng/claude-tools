@@ -205,7 +205,8 @@ verbs still work on their own, and running `run` again picks up from the ticket'
 since the file and line come along with the text — then run it. It collects every comment
 endpoint, checks each item against the code before implementing it, commits the answer as
 one change and pushes, then re-verifies the acceptance criteria the change touched and
-replies in each thread saying what changed or why nothing did. Disagreeing with a comment
+replies to each comment, in its thread when it has one, saying what changed or why nothing did. It ends
+with a count from GitHub of what is still unanswered. Disagreeing with a comment
 is a valid outcome and gets written down.
 
 It pushes before re-verifying on purpose: CI starts services and boots the application, so

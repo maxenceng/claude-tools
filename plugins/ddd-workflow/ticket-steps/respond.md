@@ -14,11 +14,13 @@ the conversation does.
    `ticket-tracker pr-feedback <pr-number>` (`${CLAUDE_PLUGIN_ROOT}/scripts/ticket-tracker`, the only
    way to reach GitHub) returns it as one JSON object: `ci` (the state of the last commit's checks),
    `threads` (unresolved only, each with `path`, `line`, `anchor` and its `comments`), top-level
-   `comments`, `reviews` with a body, the PR `body` and its `updatedAt`.
+   `comments`, `reviews` with a body, the PR `body`, its `updatedAt`, and `unanswered`: the ids in each of
+   the three places that no reply of step 8 covers yet.
 
-   Answer unresolved threads only; the filter already drops the rest. A thread's first
-   comment's `databaseId` is the id step 8 replies to. `anchor` is the line the comment sits
-   on, keeping only that line of the hunk: a leading `+` or `-` means it changed, a space
+   The round is what `unanswered` lists; the rest is context. A pull request answered before replies
+   carried a mark lists those threads again: read their last comment before answering twice.
+
+   `anchor` is the line the comment sits on, keeping only that line of the hunk: a leading `+` or `-` means it changed, a space
    means it is context. A `null` line means the thread is outdated. A red `ci` belongs on the list too — the
    pipeline is a reviewer that always comments. Read it with `ticket-tracker ci-log <pr>`,
    which returns only the failed steps of each red run, not the full log: the failing step is
@@ -46,7 +48,7 @@ the conversation does.
    the answered items and records them, leaving the rest of the body and its `Closes` line as
    they were. Keep any `Open` item still unanswered rather than dropping the whole section.
 
-   Only when threads, comments and reviews are all empty, CI is green and nothing is open is the round genuinely
+   Only when nothing is `unanswered`, CI is green and nothing is open is the round genuinely
    empty. Say so and stop; inventing something to change is worse than reporting it.
 
 3. Where an agent applied the comments, check its report against the tree before trusting
@@ -115,10 +117,14 @@ the conversation does.
 7. Untick any criterion nothing now demonstrates, rather than leaving the tick and
    quietly re-earning it. Say which ones and what would re-earn them.
 
-8. Reply in each comment's own thread rather than as a new top-level comment:
-   `ticket-tracker pr-reply <pr-number> <id> --body-file <file>`, where `<id>` is the
-   `databaseId` of the thread's first comment — GitHub refuses a reply to a reply. One or two sentences:
-   what changed, or why nothing did. A silent fix leaves the reviewer diffing the branch
+8. Answer each item where it was raised, by its id in `unanswered`:
+
+   - A thread: `ticket-tracker pr-reply <pr-number> <id> --body-file <file>`, in the thread itself.
+   - A top-level comment or a review summary, which has no thread:
+     `ticket-tracker pr-comment <pr-number> --answers <id> [<id> …] --body-file <file>`. One comment may
+     answer several; say which point each sentence is about.
+
+   One or two sentences per item: what changed, or why nothing did. A silent fix leaves the reviewer diffing the branch
    to work out whether they were heard, and a disagreement that is never written down
    gets raised again by the next reader.
 
@@ -130,6 +136,11 @@ the conversation does.
    Match the reviewer's register. Someone who writes "remove this, I know how Docker
    works" is telling you the explanation was the problem; a paragraph defending the fix
    repeats it.
+
+9. Run `ticket-tracker pr-feedback <pr-number>` again and report from its `unanswered`, not from memory:
+   how many items were answered, and every id still listed, with why. A comment that asks for
+   nothing, such as an approval or a bot's report, needs no reply; name it as that. Anything new
+   that arrived meanwhile is the next round.
 
 ## Design feedback
 

@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import subprocess
@@ -158,9 +159,9 @@ class Feedback(TrackerCase):
                  "diffHunk": "@@ -1 +1 @@\n context\n+added"}]}},
             {"isResolved": True, "path": "b.py", "line": 4, "comments": {"nodes": [
                 {"databaseId": 12, "author": {"login": "rev"}, "body": "done", "diffHunk": "x"}]}}]},
-        "comments": {"nodes": [{"author": {"login": "rev"}, "body": "top level"}]},
-        "reviews": {"nodes": [{"author": {"login": "rev"}, "state": "COMMENTED", "body": ""},
-                              {"author": {"login": "rev"}, "state": "COMMENTED", "body": "summary"}]},
+        "comments": {"nodes": [{"databaseId": 21, "author": {"login": "rev"}, "body": "top level"}]},
+        "reviews": {"nodes": [{"databaseId": 31, "author": {"login": "rev"}, "state": "COMMENTED", "body": ""},
+                              {"databaseId": 32, "author": {"login": "rev"}, "state": "COMMENTED", "body": "summary"}]},
         "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "FAILURE"}}}]}}}}}
 
     def test_feedback_keeps_unresolved_threads_non_empty_reviews_and_the_ci_state(self):
@@ -179,7 +180,51 @@ class Feedback(TrackerCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("Fixed: renamed")
         self.ok("pr-reply", "7", "11", "--body-file", path)
-        self.assertEqual(self.load()["replies"], [{"pr": "7", "comment": "11", "body": "body=Fixed: renamed"}])
+        self.assertEqual(self.load()["replies"], [{"pr": "7", "comment": "11", "body": "body=Fixed: renamed\n\n<!-- ticket-tracker answers 11 -->"}])
+
+    def with_answers(self, thread_reply=None, comment=None):
+        graphql = copy.deepcopy(self.GRAPHQL)
+        pull_request = graphql["data"]["repository"]["pullRequest"]
+        if thread_reply:
+            pull_request["reviewThreads"]["nodes"][0]["comments"]["nodes"] += [
+                {"databaseId": 13 + i, "author": {"login": "rev"}, "body": body, "diffHunk": "x"}
+                for i, body in enumerate(thread_reply)]
+        if comment:
+            pull_request["comments"]["nodes"].append({"databaseId": 22, "author": {"login": "rev"}, "body": comment})
+        self.update(graphql=graphql)
+
+    def test_everything_is_unanswered_until_a_marked_reply_names_it(self):
+        self.with_answers()
+        self.assertEqual(self.ok("pr-feedback", "7")["unanswered"], {"threads": [11], "comments": [21], "reviews": [32]})
+
+    def test_an_answer_covers_what_it_names_and_is_not_itself_a_comment_to_answer(self):
+        self.with_answers(["Fixed\n\n<!-- ticket-tracker answers 11 -->"],
+                          "Both done\n\n<!-- ticket-tracker answers 21 -->\n<!-- ticket-tracker answers 32 -->")
+        got = self.ok("pr-feedback", "7")
+        self.assertEqual(got["unanswered"], {"threads": [], "comments": [], "reviews": []})
+        self.assertEqual([c["databaseId"] for c in got["comments"]], [21])
+
+    def test_a_thread_the_human_writes_in_again_is_unanswered_again(self):
+        self.with_answers(["Fixed\n\n<!-- ticket-tracker answers 11 -->", "not quite"])
+        self.assertEqual(self.ok("pr-feedback", "7")["unanswered"]["threads"], [11])
+
+    def test_one_comment_answers_a_top_level_comment_and_a_review_summary(self):
+        self.update(graphql=self.GRAPHQL)
+        self.ok("pr-comment", "7", "--answers", "21", "32", "--body-file", self.reply("Both done"))
+        self.assertEqual(self.load()["replies"], [{"pr": "7", "body": "Both done\n\n<!-- ticket-tracker answers 21 -->"
+                                                                      "\n<!-- ticket-tracker answers 32 -->\n"}])
+
+    def test_an_answer_to_a_thread_or_to_nothing_is_refused_and_posts_nothing(self):
+        self.update(graphql=self.GRAPHQL)
+        self.refused("pr-comment", "7", "--answers", "21", "11", "--body-file", self.reply("x"), why="with id 11")
+        self.refused("pr-comment", "7", "--answers", "21", "--body-file", self.reply(" "), why="empty")
+        self.assertEqual(self.load()["replies"], [])
+
+    def reply(self, text):
+        path = os.path.join(self.dir, "answer.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
 
 
 class WritingAPullRequestSection(TrackerCase):
