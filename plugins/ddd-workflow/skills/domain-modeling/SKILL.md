@@ -1,35 +1,22 @@
 ---
 name: domain-modeling
-description: Actively challenge and sharpen a bounded context's ubiquitous language as you design — catching drift, inventing edge-case scenarios, and writing resolved terms into docs/glossary.md and decisions into docs/adr/ the moment they crystallise, not in a batch afterward. Use when discussing terminology, modelling an aggregate, or a decision is hard to reverse and surprising without context.
+description: Sharpen a bounded context's ubiquitous language while its model changes, in a project with docs/glossary.md, docs/context-map.md and docs/adr/. Use when naming a type or state, settling what a term means, modelling an aggregate, or deciding whether a decision earns an ADR. In such a project use this instead of mattpocock-skills:domain-modeling, which writes a CONTEXT.md.
 ---
 
 # Domain modelling
 
-The *active* discipline, distinct from the one-line habit of reading `docs/glossary.md`
-for vocabulary that any skill already does. This is for when the model is being changed,
-not merely consumed.
-
-This project already has the file conventions — `docs/glossary.md` (one section per
-bounded context, listed in `docs/context-map.md`'s table), `docs/adr/NNNN-kebab-title.md`
-— match the shape of the lowest-numbered ADR already there, the same "read the neighbour
-first" habit `ddd-backend` uses for code. This skill is the behaviour on top: when to
-challenge a term, when a decision earns an ADR, and doing it inline instead of batching
-it up.
+For when the model is being changed, not merely read. The files exist already:
+`docs/glossary.md` has one section per bounded context, listed in `docs/context-map.md`, and
+an ADR is `docs/adr/NNNN-kebab-title.md`, shaped like the lowest-numbered one there.
 
 ## During the session
 
-### Challenge against the glossary
+### Challenge the words
 
-When the user uses a term that conflicts with `docs/glossary.md`, say so immediately:
-"the glossary defines cancellation as X, but you seem to mean Y — which is it?" Silence
-here is how two names for one thing start coexisting, which the glossary itself calls out
-as the failure mode to avoid.
-
-### Sharpen fuzzy language
-
-When a term is vague or overloaded, propose the precise one. "You're saying 'account' —
-do you mean the Customer or the User? Those are different things, and the glossary
-should say which."
+Say so at once when a term conflicts with `docs/glossary.md`, when it is vague ("account":
+the Customer or the User?), or when the code does something other than what the user just
+said. Ask which is right. Test a relationship with an invented edge case; that is usually
+where a term everyone thought was settled turns out not to be.
 
 ### Leave the coming concepts their words
 
@@ -71,24 +58,10 @@ that way. The resolved one is built from the general one and takes the instance 
 (`id_rules(install)`, not `id_rules()`), and the glossary says how they relate. Two
 unrelated types end up with logic that drifts apart, and so does one type used for both levels.
 
-### Discuss concrete scenarios
-
-When a domain relationship is on the table, stress-test it with a specific edge case.
-Invent scenarios that force precision about where one concept ends and another begins —
-this is usually where a term everyone thought was settled turns out not to be.
-
-### Cross-reference with code
-
-When the user states how something works, check whether the code agrees. Surface the
-gap plainly: "the code cancels entire Orders, but you just said partial cancellation is
-possible — which is right?"
-
 ### Update the glossary inline, not in a batch
 
 The moment a term resolves, add or correct its row in `docs/glossary.md`, in the section
-for that bounded context — same change, not a follow-up pass. A glossary updated later
-documents what survived the session, not what the words actually mean, which is the
-failure the file's own header warns against.
+for that bounded context — same change, not a follow-up pass.
 
 `docs/glossary.md` is a glossary, never a spec, a scratchpad, or a place to park an
 implementation decision. If what you're about to write is "why", it's an ADR, not a

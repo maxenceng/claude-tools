@@ -74,10 +74,13 @@ fits the domain model and this plugin's conventions, and whether it does what it
   `vercel-composition-patterns` skills when they are installed.
 - `domain-modeling` — challenges a context's vocabulary while you design, and writes terms to
   `docs/glossary.md` and decisions to `docs/adr/` as they settle.
-- `codebase-design` — shared vocabulary for deep modules: where a seam goes, what an
-  interface hides.
+- `codebase-design` — rules for the shape of a module behind a port. The deep-module
+  vocabulary itself is `mattpocock-skills:codebase-design`.
 - `project-retro` — turns repeated work, repeated corrections, and duplicated code into
-  build checks, Make targets, hooks or skills.
+  build checks, Make targets, hooks or skills. `/project-retro dup` only scans for copy-paste.
+  `/project-retro debt` collects the limits this project chose to live with, from `deferred:`
+  markers in code, ADR *Consequences* and ticket *Notes*, into one ledger: a deferral written
+  down in three places is written down nowhere.
 
 ### Commands
 
@@ -101,12 +104,6 @@ fits the domain model and this plugin's conventions, and whether it does what it
   touched, so the atlas grows with the work; `/onboard` reports diagrams whose code has
   moved since.
 - `/onboard` — understand a project and refresh its architecture docs.
-- `/find-duplication` — run the duplication detectors and propose extractions worth making.
-- `/improve-architecture` — scan for modules worth deepening, report them as HTML, then
-  question you through the one you pick. Needs the `mattpocock-skills` plugin.
-- `/debt` — collect the limits this project chose to live with, from `deferred:` markers in
-  code, ADR *Consequences* and ticket *Notes* (read from the issues), into one ledger. A deferral written down in
-  three places is written down nowhere.
 
 ### Template and archetype
 
@@ -207,7 +204,7 @@ an outside reference with its plugin: `verify-plugin.sh` accepts a `plugin:` pre
 declared dependency and lists it, and rejects a bare name this plugin does not define,
 because unqualified there is no way to tell deliberate reuse from a typo.
 
-`/wayfinder` and `/improve-architecture` call skills of the `mattpocock-skills` plugin:
+`/wayfinder` calls skills of the `mattpocock-skills` plugin:
 `claude plugins install mattpocock-skills`. Two dependencies are new with the design loop
 and the atlas. Impeccable is a plugin and
 is declared like the others: `/plugin marketplace add pbakaus/impeccable`, then

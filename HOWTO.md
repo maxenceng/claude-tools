@@ -40,15 +40,15 @@ npx skills add vercel-labs/agent-skills@vercel-react-best-practices -g
 npx skills add vercel-labs/agent-skills@vercel-composition-patterns -g
 ```
 
-`/wayfinder` and `/improve-architecture` also need Matt Pocock's skills:
+`/wayfinder` also needs Matt Pocock's skills:
 
 ```bash
 claude plugins install mattpocock-skills
 ```
 
-`/ticket`, `/wayfinder` and `/debt` work tickets on GitHub Issues through the `gh` CLI, so
+`/ticket`, `/wayfinder` and `/project-retro debt` work tickets on GitHub Issues through the `gh` CLI, so
 `gh auth status` must pass in the project's repository. They need the network: without it
-they refuse and write nothing, and `/debt` reports its ticket source as skipped.
+they refuse and write nothing, and `/project-retro debt` reports its ticket source as skipped.
 
 If you forked, use `<your-owner>/<your-repo>` instead. Everything below works the same
 from a fork, with one thing to change: the archetype's coordinates are `dev.maxenceng`
@@ -172,9 +172,9 @@ this in when we merged" is answered by the issue's timeline.
 /ticket done 14     # after merge; notes, retro, ADR if warranted
 
 /wayfinder <effort>         # an effort too big for one ticket, as a map of decisions
-/improve-architecture       # modules worth deepening, then questions on the one you pick
-/debt                       # the ledger: limits this project chose to live with
-/find-duplication           # copy-pasted code, and whether it is worth extracting
+/project-retro              # repeated work and corrections, turned into checks
+/project-retro debt         # the ledger: limits this project chose to live with
+/project-retro dup          # copy-pasted code, and whether it is worth extracting
 /onboard                    # re-read the project and refresh its architecture docs
 /trace-endpoint POST /api/orders   # one endpoint's call flow into docs/endpoints/
 ```
@@ -292,7 +292,7 @@ where Docker runs. Mark it where you made it:
 ```
 
 Ceiling first, then the trigger. A marker with no trigger is the kind that rots, because
-nothing will ever say it is time. `/debt` sweeps these together with ADR *Consequences* and
+nothing will ever say it is time. `/project-retro debt` sweeps these together with ADR *Consequences* and
 ticket *Notes* into one ledger, and tags the ones with no trigger — those are the rows
 worth reading twice.
 
@@ -300,7 +300,7 @@ A limit nobody decided on is not debt, it is an oversight. Raise it as one.
 
 ### Handle duplication
 
-`/find-duplication`. Not every duplicate should be merged — two blocks that look alike but
+`/project-retro dup`. Not every duplicate should be merged — two blocks that look alike but
 change for different reasons should stay apart. Never extract across a context boundary.
 
 ---

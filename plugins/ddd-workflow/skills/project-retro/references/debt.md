@@ -1,6 +1,4 @@
----
-description: Collect the deliberate shortcuts this project chose, from code markers, ADRs and ticket notes
----
+# The debt ledger
 
 A limit somebody chose is not a defect. It becomes one the day nobody remembers choosing
 it, and a deferral written down in three different places is written down nowhere. This

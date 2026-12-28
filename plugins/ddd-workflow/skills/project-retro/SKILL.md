@@ -1,11 +1,14 @@
 ---
 name: project-retro
-description: Find repetition worth automating — repeated manual command sequences, repeated corrections, and duplicated code — and turn each into a script, a Makefile target, a build check, or a rule. Takes an optional effort level (low/medium/high) controlling scan depth. Use at the end of a work session or when something feels like it has been done before.
+description: Find repetition worth automating — repeated manual command sequences, repeated corrections, and duplicated code — and turn each into a script, a Makefile target, a build check, or a rule. Also lists the shortcuts the project chose to live with (`debt`), or scans for copy-paste alone (`dup`). Use at the end of a work session, when something feels like it has been done before, or when asked about debt or duplication.
+argument-hint: "[low | medium | high | dup | debt]"
 ---
 
 # Turning repetition into automation
 
-Two kinds of repetition are worth catching, and they have different fixes.
+`dup` runs *Duplicated code* alone. `debt` is a separate report: read
+`${CLAUDE_PLUGIN_ROOT}/skills/project-retro/references/debt.md`, follow it, and stop there.
+Anything else is a retro at that effort.
 
 ## Effort
 
@@ -77,6 +80,7 @@ Skip this section entirely at `low` effort. Otherwise:
 
 ```bash
 make dup
+make -C frontend dup   # when there is a frontend
 ```
 
 Read the report rather than the codebase — the scan is free and reading source to
@@ -85,11 +89,12 @@ hunt for duplication is not.
 Not all duplication should be removed. Two blocks that look alike but change for
 different reasons should stay apart; merging them creates a shared thing pulled in two
 directions, which is worse than the duplication. Before extracting, ask whether both
-copies would really change together. If the answer is no, leave them and consider
-raising the `cpd.minimumTokens` threshold instead.
+copies would really change together. If the answer is no, leave them, say why, and consider
+raising the `cpd.minimumTokens` threshold instead. Never extract across a bounded context
+boundary: two contexts holding similar code is normal, and coupling them costs more.
 
 When extraction is right, put the result where it belongs in the architecture — shared
-domain behaviour goes on the domain type, not into a `Utils` class.
+domain behaviour goes on the domain type, not into a `Utils` class. Run `make test` afterwards.
 
 ## Reporting
 

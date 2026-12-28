@@ -3,11 +3,11 @@
 
 A ticket is a GitHub issue named by its number: labels carry its status, context and type, its
 body carries the `##` sections, and a closing keyword in the merged pull request makes it done.
-Every /ticket step, /wayfinder and /debt reaches GitHub through this script and nowhere else,
+Every /ticket step, /wayfinder and /project-retro debt reaches GitHub through this script and nowhere else,
 so the readability rules, the single-edit status move and the stale-write refusal exist once.
 
 Standard library only; it shells out to `gh`. Output is JSON on stdout. A refusal writes its
-reason to stderr and exits 1; an unreachable GitHub exits 3, so /debt can tell "skipped" from
+reason to stderr and exits 1; an unreachable GitHub exits 3, so /project-retro debt can tell "skipped" from
 "refused". Nothing is cached and nothing is written when a verb refuses.
 """
 import argparse
@@ -739,7 +739,7 @@ def parser():
     verb.add_argument("number")
     verb.add_argument("--into", required=True)
     verbs.add_parser("board", help="open tickets by status, unreadable ones with their reason")
-    verbs.add_parser("notes", help="the Notes section of every issue, open and closed, for /debt")
+    verbs.add_parser("notes", help="the Notes section of every issue, open and closed, for /project-retro debt")
     verb = verbs.add_parser("frontier", help="a map's open todo sub-issues whose dependencies are all closed")
     verb.add_argument("number")
     verb = verbs.add_parser("add-sub-issue", help="make a decision ticket a sub-issue of a map")

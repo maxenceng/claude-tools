@@ -255,7 +255,7 @@ for plugin_name, plugin_root in plugin_dirs:
         print("            these must be installed separately; nothing reports it if they are not")
 
 # --- the ticket loop reaches GitHub through one script ----------------------------------
-# Every step, /wayfinder and /debt calls plugins/ddd-workflow/scripts/ticket-tracker. A `gh issue`
+# Every step, /wayfinder and /project-retro debt calls plugins/ddd-workflow/scripts/ticket-tracker. A `gh issue`
 # or `gh api` snippet in one of them is the drift that script exists to remove: nine files each
 # holding their own idea of how to read a ticket. And what 3.0.0 deleted stays deleted.
 GITHUB_SNIPPET = re.compile(r"\bgh\s+(issue|api)\b")

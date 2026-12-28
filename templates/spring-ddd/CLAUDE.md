@@ -104,7 +104,7 @@ Settled. Act on these rather than asking.
   lines. `make config-check` enforces the length; the rest is judgement.
 - A limit deliberately chosen carries a `// deferred:` comment naming the ceiling *and* what
   would make it worth closing — `// deferred: <what it cannot do> — <what triggers closing it>`.
-  Ceiling first, trigger second; a marker with no trigger never gets revisited. `/debt`
+  Ceiling first, trigger second; a marker with no trigger never gets revisited. `/project-retro debt`
   collects these alongside ADR *Consequences* and ticket *Notes*. A limit nobody chose is not
   debt, it is an oversight — raise it instead.
 - A new rule, check or guard is not done until it has been watched to fail on the case it
