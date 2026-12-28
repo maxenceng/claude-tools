@@ -22,7 +22,7 @@ reach GitHub. `<step>.md` is a file in `${CLAUDE_PLUGIN_ROOT}/ticket-steps/`.
 Run `ticket-tracker board` and `ticket-tracker inbox` in one go. Report in this order, leaving out
 what is empty, one line per item with its number and title:
 
-1. **Needs you**: open pull requests, with red CI, unresolved threads and `Open` items named. These
+1. **Needs you**: open pull requests, with red CI, unanswered comments and `Open` items named. These
    block work that is otherwise finished.
 2. **Merged, not closed out** (`notClosedOut`): `done` has not run on them.
 3. **In progress**: a run that was interrupted, or work of theirs.

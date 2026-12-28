@@ -25,7 +25,7 @@ class Inbox(TrackerCase):
                                      [thread(False), thread(True)], "FAILURE"))
         self.assertEqual(self.ok("inbox")["pullRequests"],
                          [{"number": 7, "title": "Fix it", "url": "u", "draft": False, "tickets": [50], "ci": "FAILURE",
-                           "unresolvedThreads": 1, "comments": 0, "reviews": 0, "open": "- Which name?"}])
+                           "unanswered": 1, "open": "- Which name?"}])
 
     def test_a_section_that_says_nothing_is_open_leaves_nothing_to_ask(self):
         footer = "\n\n\U0001f916 Generated with [Claude Code](https://claude.com/claude-code)\n\nRefs #50"

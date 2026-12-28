@@ -177,6 +177,10 @@ if group == "pr" and verb == "view":
         fail("GraphQL: Could not resolve to a PullRequest with the number of %s." % args[2])
     out({f: pull_request[f] for f in option("--json").split(",")})
 
+if group == "pr" and verb == "comment":
+    state["replies"].append({"pr": args[2], "body": read_file(option("--body-file"))})
+    out("https://github.com/o/r/pull/%s#issuecomment-1" % args[2])
+
 if group == "pr" and verb == "edit":
     pull_request = state["pull_requests"][args[2]]
     pull_request["body"] = read_file(option("--body-file"))
