@@ -34,6 +34,12 @@ schema_matches() {
 
 [[ -f "$SCHEMA" ]] || { echo "FAIL: $SCHEMA is not committed. Capture it: make run, make openapi" >&2; exit 1; }
 
+# Whatever answers on the port would be compared in place of this project's application.
+if (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; then
+	echo "FAIL: port $PORT is already in use, so the schema read there may be another application's. Stop it first." >&2
+	exit 1
+fi
+
 echo "starting the application"
 make run >"$LOG" 2>&1 &
 APP_PID=$!
