@@ -1,34 +1,24 @@
 # claude-tools
 
-Shared Claude Code configuration for personal projects, packaged as a plugin so it is
-installed by reference rather than copied. Copied `.claude/` folders drift apart within
-a couple of projects; this does not.
+[![CI](https://github.com/maxenceng/claude-tools/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maxenceng/claude-tools/actions/workflows/ci.yml)
+[![ddd-workflow](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmaxenceng%2Fclaude-tools%2Fmain%2Fplugins%2Fddd-workflow%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=ddd-workflow&color=D97757)](plugins/ddd-workflow)
+[![ideation](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmaxenceng%2Fclaude-tools%2Fmain%2Fplugins%2Fideation%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=ideation&color=D97757)](plugins/ideation)
+[![memory-sync](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmaxenceng%2Fclaude-tools%2Fmain%2Fplugins%2Fmemory-sync%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=memory-sync&color=D97757)](plugins/memory-sync)
+[![License: MIT](https://img.shields.io/github/license/maxenceng/claude-tools)](LICENSE)
 
-Lives at [maxenceng/claude-tools](https://github.com/maxenceng/claude-tools). CI builds
-the template and, separately, generates a project from the archetype and builds that —
-because the archetype can stop copying a file without the template ever noticing.
+Claude Code plugins that take a ticket from an idea to a reviewed pull request, and a Spring Boot and
+React template built for them. Projects install the plugins by reference: copied `.claude/` folders
+drift apart within a couple of projects, and this does not.
 
-After cloning, run `./scripts/build-archetype.sh` once: the archetype is generated from
-the template rather than committed, so that a second hand-editable copy cannot exist.
+| Plugin | What it is for |
+|---|---|
+| [`ddd-workflow`](#what-ddd-workflow-provides) | the ticket loop, and conventions for domain-driven backends (Java with Spring, Rust) and React frontends |
+| [`ideation`](#ideation-plugin) | `/diverge`: new ideas on a topic, checked against prior art, as a mind map you can resume |
+| [`memory-sync`](#memory-plugin) | search Claude Code's memory by meaning, across every project |
 
-**[HOWTO.md](HOWTO.md)** is the working guide: starting a project, the ticket loop, where
-your judgement is actually needed, recipes, and what to do when something breaks. This
-file covers what the toolkit is; that one covers how to use it.
+## Quick start
 
-## Two layers
-
-`plugins/` is the **advice** layer — agents, skills, commands, installed by reference.
-
-`templates/spring-ddd/` is the **scaffolding** layer the advice assumes. The plugin's
-files reference `make test`, `make arch`, `ArchitectureTest`, `docs/glossary.md` and the
-error kernel; none of those exist in a bare `spring init`, so installing the plugin into
-an unscaffolded project gives confident answers about commands that are not there.
-
-Start new projects from the template, then install the plugin. They live in one repo so
-they cannot drift apart — which is exactly how the skill came to contradict the worked
-example before.
-
-## Install into a project
+In Claude Code:
 
 ```bash
 # once per machine
@@ -38,7 +28,40 @@ example before.
 /plugin install ddd-workflow@maxence-tools
 ```
 
-## What it provides
+The ticket loop needs a project [started from the template](HOWTO.md#3-start-a-new-project), or one
+that has a `make verify`, a `docs/context-map.md`, and the template's
+[`.github/ISSUE_TEMPLATE/ticket.md`](templates/spring-ddd/.github/ISSUE_TEMPLATE/ticket.md). Tickets are
+GitHub issues, so `gh auth status` must pass there. Then:
+
+```bash
+/ticket new Members can cancel a booking   # write the idea down
+/ticket refine 14                          # questions, model, acceptance criteria
+/ticket run 14                             # build it, review it, open the pull request
+/ticket respond 14                         # answer your comments on it
+/ticket done 14                            # after you merge
+```
+
+You refine, review and merge. Before the pull request opens, `make verify` passes, the change
+is tried as a user would use it, and separate reviewers read it against the domain model and against the
+ticket's criteria.
+
+**[HOWTO.md](HOWTO.md)** is the working guide: starting a project, the ticket loop, where
+your judgement is needed, recipes, and what to do when something breaks. This
+file covers what the toolkit is; that one covers how to use it.
+
+## Two layers
+
+`plugins/` is the **advice** layer: agents, skills and commands, installed by reference.
+
+`templates/spring-ddd/` is the **scaffolding** layer the advice assumes. The plugin's
+files reference `make test`, `make arch`, `ArchitectureTest`, `docs/glossary.md` and the
+error kernel. None of those exist in a bare `spring init`, so installing the plugin into
+an unscaffolded project gives confident answers about commands that are not there.
+
+Start new projects from the template, then install the plugin. They live in one repo so
+they cannot drift apart.
+
+## What `ddd-workflow` provides
 
 ### Agents
 
@@ -94,7 +117,9 @@ fits the domain model and this plugin's conventions, and whether it does what it
   A ticket is a GitHub issue named by its number, with labels for status, context and type;
   every step reaches GitHub through the plugin's one `scripts/ticket-tracker`, and the merged
   PR's `Closes #n` closes it. Each step names the agent or skill that owns it, so the reviewers are
-  dispatched rather than suggested. `run` takes a refined ticket through `start` and `review`
+  dispatched rather than suggested. `review` also uses what was built: it runs the commands of
+  `docs/user-actions.md` that the change touches and puts their output in the pull request.
+  `respond` turns a correction into a lint or a test where one can catch it. `run` takes a refined ticket through `start` and `review`
   in a fresh context each, relays their questions to you, and stops at the open PR.
 - `/ea` — one session you hand anything to. It says what is waiting on you, picks the `/ticket` step
   for what you said, runs it with a subagent doing the work, and when a step fails it shows the
@@ -127,6 +152,11 @@ application needs before you deploy it.
 `scripts/build-archetype.sh`. It is what you actually start projects from, because it
 sets the package, coordinates and application name for you rather than leaving a rename
 to be done by hand and half-finished.
+
+After cloning this repository, run `./scripts/build-archetype.sh` once: the archetype is not
+committed, so that a second hand-editable copy cannot exist. CI builds the template and, separately,
+a project generated from the archetype, because the archetype can stop copying a file without the
+template ever noticing.
 
 Edit the template, re-run the script, `mvn install`. Never edit the archetype directly —
 it is build output, and one source of truth is the whole point.
@@ -187,44 +217,44 @@ until it is needed.
 **Do not duplicate an installed plugin.** Check what `code-review`, `pr-review-toolkit`
 and `superpowers` already provide before adding something here.
 
-**Depending on one is fine; depending silently is not.** `/ticket` sends its general
-code review to `code-review` or `pr-review-toolkit` — the rule above working as intended —
-but a step that names an absent plugin does nothing, and nothing reports it at runtime.
-The reverse also holds: where a step already says most of what an outside skill would,
-write the few missing lines into the step instead of loading the skill. `/ticket` used to
-invoke four `superpowers` skills; each mostly repeated its step, sometimes contradicted it
-("fix and test one item at a time" against "verify once, commit once"), and loaded its
-whole body into every run to contribute a handful of rules. The handful that were worth
-having are adapted into the steps, along with a few from
-[mattpocock/skills](https://github.com/mattpocock/skills) (MIT): `refine`'s question
-rounds from `grilling`, `start`'s one-test-at-a-time loop and the tautological-assertion
-rule from `tdd`, the PR body's *Merge danger* from `pr`, `review`'s separate criteria and
-conventions readers from `code-review`, and `start`'s failing command first from
-`diagnosing-bugs`. The app-screen rules in `ddd-frontend` — what
-the four states look like, `references/data-display.md`, and `refine`'s question, finding
-and job lines — are adapted from [taste-skill](https://github.com/Leonxlnx/taste-skill)
-(MIT), with two lines from [hallmark](https://github.com/Nutlope/hallmark) (MIT): view
-state in the URL, and a sidebar earned by more than about seven destinations. Both were
-inspected as dependencies and left out: they build standalone pages from their own token
-scaffolds, which the design system and impeccable already own. Qualify
-an outside reference with its plugin: `verify-plugin.sh` accepts a `plugin:` prefix as a
-declared dependency and lists it, and rejects a bare name this plugin does not define,
-because unqualified there is no way to tell deliberate reuse from a typo.
+**Depending on one is fine; depending silently is not.** A step that names an absent plugin does
+nothing, and nothing reports it at runtime. Qualify an outside reference with its plugin:
+`verify-plugin.sh` accepts a `plugin:` prefix as a declared dependency and lists it, and rejects a
+bare name this plugin does not define, because unqualified there is no way to tell deliberate reuse
+from a typo.
 
-`/wayfinder` calls skills of the `mattpocock-skills` plugin:
-`claude plugins install mattpocock-skills`. Two dependencies are new with the design loop
-and the atlas. Impeccable is a plugin and
-is declared like the others: `/plugin marketplace add pbakaus/impeccable`, then
-`/plugin install impeccable@impeccable`. Archify is a
-skill, not a plugin — `npx skills add tt-a1i/archify -g` — so `verify-plugin.sh` names it
-in an explicit allow-list, and `/trace-endpoint` checks for it and stops with the install
-line when it is missing. archify's `finalize` also needs a Chrome for its browser check:
-`plugins/ddd-workflow/scripts/archify-chrome.sh` installs Playwright's Chromium (no sudo) and,
-with `--path`, prints the binary `/trace-endpoint` hands archify as `ARCHIFY_CHROME`. Two more skills are optional, used by `ddd-frontend` when present
-(`verify-plugin.sh` allow-lists them too):
+**Adapt a few lines rather than load a whole skill.** Where a step already says most of what an
+outside skill would, write the missing lines into the step. `/ticket` used to invoke four
+`superpowers` skills; each mostly repeated its step, sometimes contradicted it, and loaded its whole
+body into every run to contribute a handful of rules.
 
-```bash
-npx skills add vercel-labs/agent-skills@vercel-react-best-practices -g
-npx skills add vercel-labs/agent-skills@vercel-composition-patterns -g
-```
+## Companion tools
 
+| Tool | Used by | Install |
+|---|---|---|
+| `code-review` or `pr-review-toolkit` | the general code review of `/ticket review` | `/code-review` comes with Claude Code; `claude plugins install pr-review-toolkit` |
+| `mattpocock-skills` | `/wayfinder` | `claude plugins install mattpocock-skills` |
+| [Impeccable](https://github.com/pbakaus/impeccable) | `/ticket design` and frontend reviews | `/plugin marketplace add pbakaus/impeccable`, then `/plugin install impeccable@impeccable` |
+| [Archify](https://github.com/tt-a1i/archify) | `/trace-endpoint` | `npx skills add tt-a1i/archify -g`, then `plugins/ddd-workflow/scripts/archify-chrome.sh` for the Chrome its browser check needs (no sudo) |
+| Vercel's React skills (optional) | `ddd-frontend` | `npx skills add vercel-labs/agent-skills@vercel-react-best-practices -g`, and the same with `vercel-composition-patterns` |
+
+Skills that are not plugins are named in an allow-list in `verify-plugin.sh`.
+
+## Credits
+
+Parts of the steps are adapted from other projects, all MIT:
+
+- [mattpocock/skills](https://github.com/mattpocock/skills): `/ea` from `ea`, `/wayfinder` from
+  `wayfinder`, `refine`'s question rounds from `grilling`, `start`'s one-test-at-a-time loop and the
+  tautological-assertion rule from `tdd`, the PR body's *Merge danger* from `pr`, `review`'s separate
+  criteria and conventions readers from `code-review`, and `start`'s failing command first from
+  `diagnosing-bugs`.
+- [taste-skill](https://github.com/Leonxlnx/taste-skill): the app-screen rules in `ddd-frontend`, which
+  are what the four states look like, `references/data-display.md`, and `refine`'s question, finding and job
+  lines.
+- [hallmark](https://github.com/Nutlope/hallmark): view state in the URL, and a sidebar earned by more
+  than about seven destinations.
+
+## License
+
+[MIT](LICENSE)
