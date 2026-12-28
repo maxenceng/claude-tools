@@ -165,6 +165,7 @@ this in when we merged" is answered by the issue's timeline.
 /ticket                     # the board: what is draft, todo, in progress, in review
 /ticket new <description>   # capture only: one draft per line, asks almost nothing
 /ticket refine 14   # the questions, the model decision, the criteria
+/ticket run 14      # start, then review, up to the open PR; asks you what they need
 /ticket start 14    # branch, then implement test-first
 /ticket design 14   # frontend only: critique, pick a move, repeat until done
 /ticket review 14   # make verify, three independent reviews, PR
@@ -185,6 +186,14 @@ the questioning, the model decision and the acceptance criteria happen, one tick
 time, and it is what moves a `draft` to `todo`. `start` refuses a `draft`, so nothing
 skips it. Writing a backlog down and deciding six designs are separate sittings, which is
 the whole point of the split.
+
+`run` is `start` and `review` in one command. Each gets a subagent with a fresh context, so the
+reviewer is never the builder and you do not `/clear` between them. A subagent cannot open a
+question dialog, so it hands its questions back, your session asks them, and the same subagent
+carries on with your answers. Once the PR is open you are asked its `Open` points too; one you
+skip stays on the PR. It stops after `start` when a frontend ticket's look is not settled (run
+`/ticket design`, then `run` again), stops when a step fails, and never merges. The separate
+verbs still work on their own, and running `run` again picks up from the ticket's status.
 
 `respond` is the one that repeats. Leave comments on the PR — inline on a line is best,
 since the file and line come along with the text — then run it. It collects every comment
