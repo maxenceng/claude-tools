@@ -3,7 +3,7 @@
 
 A ticket is a GitHub issue named by its number: labels carry its status, context and type, its
 body carries the `##` sections, and a closing keyword in the merged pull request makes it done.
-Every /ticket step, /wayfinder and /project-retro debt reaches GitHub through this script and nowhere else,
+Every /ticket step, /ea, /wayfinder and /project-retro debt reaches GitHub through this script and nowhere else,
 so the readability rules, the single-edit status move and the stale-write refusal exist once.
 
 Standard library only; it shells out to `gh`. Output is JSON on stdout. A refusal writes its
@@ -414,6 +414,56 @@ def pr_reply(number, comment_id, body_file):
     return {"pr": int(number), "comment": int(comment_id)}
 
 
+CLOSING_OR_REFERRING = re.compile(r"\b(?:refs|close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)", re.IGNORECASE)
+
+
+FOOTER_LINE = re.compile(r"^(?:\W*Generated with .*|(?:refs|closes)\s+#\d+\s*)$", re.IGNORECASE)
+NOTHING_OPEN = re.compile(r"^\W*(?:nothing|none|n/a)\W*$", re.IGNORECASE)
+
+
+def open_items(body):
+    """A pull request's Open section without the footer that follows it, or "" when it says nothing is open."""
+    text = dict((name, section_text(raw)) for name, raw in split_sections(body)[1]).get("Open", "")
+    text = "\n".join(line for line in text.splitlines() if not FOOTER_LINE.match(line)).strip()
+    return "" if NOTHING_OPEN.match(text) else text
+
+
+def inbox():
+    """What waits on a human: open pull requests, and tickets merged without /ticket done."""
+    pulls = []
+    for pr in sorted(gh_json("pr", "list", "--state", "open", "--json", "number,title,url,isDraft", "--limit", "50"),
+                     key=lambda row: row["number"]):
+        feedback = pr_feedback(pr["number"])
+        body = feedback["body"] or ""
+        pulls.append({"number": pr["number"], "title": pr["title"], "url": pr["url"], "draft": pr["isDraft"],
+                      "tickets": sorted({int(n) for n in CLOSING_OR_REFERRING.findall(body)}),
+                      "ci": feedback["ci"], "unresolvedThreads": len(feedback["threads"]),
+                      "comments": len(feedback["comments"]), "reviews": len(feedback["reviews"]), "open": open_items(body)})
+    closed = gh_json("issue", "list", "--state", "closed", "--label", "status:in-review", "--json", ISSUE_FIELDS,
+                     "--limit", LIST_LIMIT)
+    return {"pullRequests": pulls,
+            "notClosedOut": [{"number": row["number"], "title": row["title"]}
+                             for row in sorted(closed, key=lambda row: row["number"])
+                             if row.get("stateReason") not in NOT_COMPLETED]}
+
+
+PLUGIN_REPOSITORY = "maxenceng/claude-tools"
+
+
+def plugin_issue(title, body_file):
+    """The one write outside the project: a fault in this plugin, reported to the plugin's own repository."""
+    with open(body_file, encoding="utf-8") as handle:
+        body = handle.read().strip()
+    if not body:
+        raise Refusal("the issue has no body; say which step, what happened and what was expected")
+    for row in gh_json("issue", "list", "--repo", PLUGIN_REPOSITORY, "--state", "open", "--json", "title,url",
+                       "--limit", LIST_LIMIT):
+        if row["title"].strip().lower() == title.strip().lower():
+            raise Refusal("already reported: %s" % row["url"])
+    url = gh("issue", "create", "--repo", PLUGIN_REPOSITORY, "--title", title, "--body-file", "-", stdin=body + "\n")
+    return {"url": url.strip()}
+
+
 RUN_ID = re.compile(r"/actions/runs/(\d+)")
 
 
@@ -739,6 +789,10 @@ def parser():
     verb.add_argument("number")
     verb.add_argument("--into", required=True)
     verbs.add_parser("board", help="open tickets by status, unreadable ones with their reason")
+    verbs.add_parser("inbox", help="open pull requests and what each waits on, and merged tickets `done` has not run on")
+    verb = verbs.add_parser("plugin-issue", help="report a fault in this plugin to the plugin's own public repository")
+    verb.add_argument("--title", required=True)
+    verb.add_argument("--body-file", required=True)
     verbs.add_parser("notes", help="the Notes section of every issue, open and closed, for /project-retro debt")
     verb = verbs.add_parser("frontier", help="a map's open todo sub-issues whose dependencies are all closed")
     verb.add_argument("number")
@@ -786,6 +840,10 @@ def run(args):
         return fold(args.number, args.into)
     if args.verb == "board":
         return board()
+    if args.verb == "inbox":
+        return inbox()
+    if args.verb == "plugin-issue":
+        return plugin_issue(args.title, args.body_file)
     if args.verb == "notes":
         return notes()
     if args.verb == "frontier":

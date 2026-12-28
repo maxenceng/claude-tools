@@ -96,6 +96,11 @@ fits the domain model and this plugin's conventions, and whether it does what it
   PR's `Closes #n` closes it. Each step names the agent or skill that owns it, so the reviewers are
   dispatched rather than suggested. `run` takes a refined ticket through `start` and `review`
   in a fresh context each, relays their questions to you, and stops at the open PR.
+- `/ea` — one session you hand anything to. It says what is waiting on you, picks the `/ticket` step
+  for what you said, runs it with a subagent doing the work, and when a step fails it shows the
+  error, finds the cause and offers a fix. A fault in this plugin becomes an issue here once you
+  approve its text. It builds one ticket at a time, starts nothing unasked and never merges. Adapted from
+  `ea` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
 - `/wayfinder` — for an effort too big or too vague for one ticket: chart it as a map of
   decision tickets on GitHub Issues, then resolve them one at a time. Needs the
   `mattpocock-skills` plugin.

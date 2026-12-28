@@ -24,6 +24,8 @@ VERBS = {
     "done": (["done", "50"], ""),
     "close": (["close", "50"], ""),
     "board": (["board"], ""),
+    "inbox": (["inbox"], ""),
+    "plugin-issue": (["plugin-issue", "--title", "t", "--body-file", "BODY"], ""),
     "notes": (["notes"], ""),
     "frontier": (["frontier", "50"], ""),
     "add-sub-issue": (["add-sub-issue", "50", "51"], ""),

@@ -87,8 +87,11 @@ if group == "issue" and verb == "view":
 if group == "issue" and verb == "list":
     wanted = option("--state", "open")
     fields = option("--json").split(",")
+    if option("--repo"):
+        out(state.get("plugin_issues", []))
     rows = [public(i, fields) for i in state["issues"].values()
-            if wanted == "all" or i["state"].lower() == wanted]
+            if (wanted == "all" or i["state"].lower() == wanted)
+            and option("--label", None) in (None, *i["labels"])]
     out(rows)
 
 if group == "issue" and verb == "edit":
@@ -106,6 +109,11 @@ if group == "issue" and verb == "edit":
         issue["body"] = read_file(body_file)
     touch(issue)
     out("https://github.com/o/r/issues/%s" % args[2])
+
+if group == "issue" and verb == "create" and option("--repo"):
+    state["plugin_issues"] = [{"title": option("--title"), "body": read_file(option("--body-file")),
+                               "repo": option("--repo"), "url": "https://github.com/p/r/issues/1"}]
+    out("https://github.com/p/r/issues/1")
 
 if group == "issue" and verb == "create":
     number = state["next"]
@@ -155,6 +163,9 @@ if group == "pr" and verb == "create":
 if group == "pr" and verb == "list" and "--search" in args:
     term = option("--search").split()[0]
     out([pr for pr in state.get("merged_prs", []) if term in pr["body"]])
+
+if group == "pr" and verb == "list" and option("--state") == "open":
+    out(state.get("open_prs", []))
 
 if group == "pr" and verb == "list":
     head = option("--head")
