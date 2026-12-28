@@ -162,6 +162,7 @@ plugin's `scripts/ticket-tracker`, which refuses a ticket it cannot read (two st
 this in when we merged" is answered by the issue's timeline.
 
 ```
+/ea                         # hand it anything: it picks the step, or says what waits on you
 /ticket                     # the board: what is draft, todo, in progress, in review
 /ticket new <description>   # capture only: one draft per line, asks almost nothing
 /ticket refine 14   # the questions, the model decision, the criteria
@@ -179,6 +180,11 @@ this in when we merged" is answered by the issue's timeline.
 /onboard                    # re-read the project and refresh its architecture docs
 /trace-endpoint POST /api/orders   # one endpoint's call flow into docs/endpoints/
 ```
+
+`/ea` is the way in when you do not want to think about which step comes next. Type it once, then talk:
+"142 and 140", "I commented on the PR", "merged", "why is this slow?". It names the step it starts, so
+you can always type that step yourself. When a step fails you see the error, the cause and a
+proposed fix, and it tries one fix before handing the problem back to you.
 
 `new` and `refine` are deliberately two verbs. `new` captures — one draft per line of the
 argument, in the words they were given in, asking nothing about design. `refine` is where
