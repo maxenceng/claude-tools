@@ -29,8 +29,9 @@ In Claude Code:
 ```
 
 The ticket loop needs a project [started from the template](HOWTO.md#3-start-a-new-project), or one
-that has [its few files](HOWTO.md#4-add-the-toolkit-to-an-existing-project). Tickets are GitHub issues,
-so `gh auth status` must pass there. Then:
+that has a `make verify`, a `docs/context-map.md`, and the template's
+[`.github/ISSUE_TEMPLATE/ticket.md`](templates/spring-ddd/.github/ISSUE_TEMPLATE/ticket.md). Tickets are
+GitHub issues, so `gh auth status` must pass there. Then:
 
 ```bash
 /ticket new Members can cancel a booking   # write the idea down
