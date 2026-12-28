@@ -133,5 +133,6 @@ to carve out an exception to hold.
 - GitHub Issues — features to do and their status; driven by `/ticket` (ADR 0017)
 - `docs/glossary.md` — ubiquitous language; use these words in code
 - `docs/context-map.md` — contexts and their relationships
+- `docs/user-actions.md` — what a user can do and the command that tries it; `/ticket review` runs the rows a change touches
 - `docs/adr/` — why things are the way they are
 - `target/spring-modulith-docs/` — generated diagrams, refreshed by `make diagrams`

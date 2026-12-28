@@ -76,7 +76,7 @@ left unanswered stays on the pull request. Send the answers to the review agent:
 
 ## Finishing
 
-Report in a few lines: the pull request's address, what `make verify` printed, any criterion left
+Report in a few lines: the pull request's address, what `make verify` printed, what was tried and what it showed, any criterion left
 unticked and why, what is still `Open`, and `ci` as `pr-feedback` gives it now. Do not wait for a
 pending pipeline, and do not call it green. The human reviews next: `/ticket respond <n>` for their
 comments, `/ticket done <n>` after the merge.
