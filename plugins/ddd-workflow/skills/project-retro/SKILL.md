@@ -68,10 +68,11 @@ Fix the cause rather than the instance:
 - Recurring naming or vocabulary correction → add the word to `docs/glossary.md`,
   including the word being displaced.
 - Recurring "why did you do it that way" → the reasoning is missing. Write an ADR.
-- Recurring convention correction → it belongs in the relevant skill, not in CLAUDE.md,
-  so it loads when relevant instead of on every request. Rewrite the rule it sharpens
-  rather than adding a second one beside it.
-- Corrected once → save it to the project's memory with the date. It becomes a rule when it
+- Recurring convention correction → a lint rule or a test, when the wrong form can be recognised
+  in the code. Only when it takes judgement does it go in the relevant skill, with one line in your
+  report on why no check catches it. Not in CLAUDE.md: a skill loads when relevant instead of on
+  every request. Rewrite the rule it sharpens rather than adding a second one beside it.
+- Corrected once, and no check can hold it → save it to the project's memory with the date. It becomes a rule when it
   happens again.
 
 ## Duplicated code

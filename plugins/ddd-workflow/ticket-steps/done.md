@@ -72,9 +72,13 @@ reach GitHub. This step runs after the merge. Its first move is `ticket-tracker 
    have made this easier?". Then look for an earlier sighting of each: `memory_search` when the
    `memory-sync` plugin is connected, otherwise a grep of `~/.claude/projects/*/memory/`.
 
-   A lesson enters a shared skill or an agent's instructions only when one of these holds:
+   First ask whether a check can hold it: a lint rule, a test or a script, in this project or in the
+   template. A check named in a reply on the PR is one to offer here. Where a check can hold it, the
+   check is the change, once is enough, and no skill says it as well.
 
-   - **A check can hold it.** Write the lint rule, test or script instead of the sentence.
+   Only a lesson no check can hold may enter a shared skill or an agent's instructions. Say in one
+   line why no check catches it, and one of these must hold too:
+
    - **It replaces a rule.** The same edit removes or rewrites the one it supersedes.
    - **It has happened twice**, on separate tickets or projects. Name both.
 
