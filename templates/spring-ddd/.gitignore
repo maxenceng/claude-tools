@@ -45,3 +45,6 @@ build/
 ### Docs site ###
 site/
 .cache/
+
+### Python scripts ###
+__pycache__/
