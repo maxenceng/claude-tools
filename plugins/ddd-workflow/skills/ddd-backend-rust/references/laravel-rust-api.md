@@ -14,8 +14,7 @@ shown in this shape). Before an inferred call becomes a convention, compile it o
   `laravel-rust = { version = "0.1", features = ["database-postgres"] }`. Swap in
   `database-sqlite` or `database-mysql` (which covers MariaDB), and add `redis` or `sqs`
   for those queue backends.
-- **checked**: modules are only compiled when declared. A file without a `mod` line is
-  skipped silently.
+- **checked**: modules are only compiled when declared.
 
 ## Routing and handlers
 

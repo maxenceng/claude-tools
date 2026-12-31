@@ -1,51 +1,33 @@
 # The architecture test
 
-One crate cannot keep its domain free of a framework with visibility alone, so
-`tests/architecture.rs` reads the source and fails on it. List every framework, serialisation and
-database crate the project uses:
+One crate cannot keep its contexts apart, or its domain free of a framework, with visibility alone,
+so `tests/architecture.rs` reads the source and fails on it. Copy `architecture.rs` and the folder
+`rust_source/`, beside this file, into `tests/`, with `tempfile` as a dev-dependency, and fill in its tables:
 
 ```rust
-use std::fs;
-use std::path::{Path, PathBuf};
-
-const FORBIDDEN_IN_DOMAIN: [&str; 4] = ["laravel::", "serde", "sqlx", "axum"];
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.path())
-        .flat_map(|path| match path.is_dir() {
-            true => rust_files(&path),
-            false => path.extension().filter(|ext| *ext == "rs").map(|_| path).into_iter().collect(),
-        })
-        .collect()
-}
-
-#[test]
-fn domain_modules_do_not_depend_on_the_framework() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let offenders: Vec<String> = rust_files(&src)
-        .into_iter()
-        .filter(|path| path.components().any(|c| c.as_os_str() == "domain"))
-        .flat_map(|path| {
-            let text = fs::read_to_string(&path).unwrap_or_default();
-            FORBIDDEN_IN_DOMAIN
-                .iter()
-                .filter(|needle| text.contains(**needle))
-                .map(|needle| format!("{} uses {}", path.display(), needle))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(offenders.is_empty(), "{offenders:#?}");
-}
+const CONTEXTS: &[(&str, &[&str])] = &[("training", &["catalog"]), ("catalog", &[])];
+const SHARED: &[&str] = &["error"];
+const COMPOSITION: &[&str] = &["lib", "main", "bin"];
+const FORBIDDEN_IN_DOMAIN: &[&str] = &["serde", "sqlx", "axum"];
 ```
 
-Add the cross-context rule the same way: a file under `src/<a>/` that names
-`crate::<b>::domain` or `crate::<b>::application` fails. Before you trust either rule,
-break it on purpose and watch the test go red. A rule that has never failed proves
-nothing.
+- **`CONTEXTS`** says which context may use which. A context is a folder or a file directly under
+  `src/`, with or without layers inside. One that is not listed fails, and so does an entry with no
+  source.
+- **`SHARED`** lists the modules every context may use, and **`COMPOSITION`** those that wire the
+  contexts together, which are not checked.
+- **`CLOSED`** lists what no other context names, even one that may use the context: `domain`,
+  `application`, `infrastructure::primary` and `infrastructure::secondary`.
+- **`FORBIDDEN_IN_DOMAIN`** lists every framework, serialisation and database crate the project uses.
+  It applies to every `domain` file or folder, not to an inline `mod domain { }`, and fails when there is none.
+
+It reads names, not types, so it takes a submodule that has another context's name for that context.
+Rename the submodule. It does not see what `lib.rs` re-exports from a context (`use crate::Item`), so
+do not re-export there. It reads the crate it is in: copy it into each crate that holds several
+contexts. Between crates, the dependencies in `Cargo.toml` already say which may use which.
+
+Before you trust either rule, break it on purpose and watch the test go red. A rule that has never
+failed proves nothing.
 
 A scan that enforces a rule on test code has to read every place the project keeps tests:
 `tests/` trees, `src/**/tests.rs` and `tests/` modules, and whole-file test modules such as

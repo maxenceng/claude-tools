@@ -1,8 +1,7 @@
 # Tests
 
 - **Ports are faked by hand** with an in-memory implementation of the trait, defined once
-  in the context's `tests` support module and reused. Do not use `mockall`
-  expectations for a port with state. A fake that stores what was saved shows what was
+  in the context's `tests` support module and reused. A fake that stores what was saved shows what was
   saved, where an expectation only shows that `save` was called.
 - **A fake proves the engine, not the program behind the port.** When a port drives an
   external program (a spawned binary, a sandbox, a display server), a criterion about what

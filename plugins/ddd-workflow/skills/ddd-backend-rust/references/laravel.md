@@ -19,8 +19,7 @@ starter puts them. Bounded contexts are top-level modules beside them:
 
 ```
 src/
-├── lib.rs                     pub mod <context>; for every context — a missing `mod`
-│                              line silently drops the whole module
+├── lib.rs                     pub mod <context>; for every context
 ├── app.rs                     Application::configure(): routes, migrations, errors
 ├── routes/web.rs              maps URIs to context handlers by path
 ├── error/                     shared kernel: DomainErrorStatus, DomainFailure, http_error
@@ -53,8 +52,9 @@ which stays where the starter put it.
 
 ## Domain and errors
 
-The domain uses no `laravel::` and no `#[model]`; add `laravel::` to the architecture test's list.
-A port returns the context's error type, never `laravel::Result`. The application layer may call
+In the architecture test, add `laravel::` and `#[model` to `FORBIDDEN_IN_DOMAIN`, and the framework's
+own modules to `COMPOSITION`. In `source_files.rs`, add `database/migrations` to `LOADED_WITHOUT_MOD`.
+A port returns the context's error type. The application layer may call
 `laravel::now()` and dispatch a job or event, and still returns `Result<T, <Context>Error>`, so a unit
 test can call it without the framework.
 
@@ -185,8 +185,6 @@ filtered out.
 
 ## Frequent mistakes
 
-- A missing `pub mod` line. Rust drops the file without a warning, including its
-  `#[singleton]`, `#[listener]` and tests.
 - A `#[model]` struct used as the aggregate because it already has the fields. The
   domain then depends on the framework and the table's shape.
 - Using `#[validate(anyone)]` to get past the compile error when the right rule is
@@ -194,5 +192,3 @@ filtered out.
 - A `#[status]` derive on a domain error.
 - Passing an aggregate or a `#[model]` to `props!`, which exposes every column to the
   browser.
-- Using `laravel::Result` as a port's return type, which brings the framework into the
-  domain through the signature.
