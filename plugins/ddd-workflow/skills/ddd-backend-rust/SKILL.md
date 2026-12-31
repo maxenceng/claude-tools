@@ -37,7 +37,7 @@ ids and value types others may name. Other contexts reach only `published`,
 context*, with `*Payload` structs and a `to_domain()`.
 
 `tests/architecture.rs` says which context may use which. It fails on any other use, on another
-context's `domain` or `application`, and on a framework, `serde` or a database crate in a domain.
+context's layers that are not open to it, and on a framework, `serde` or a database crate in a domain.
 
 ## Modelling
 
@@ -60,7 +60,8 @@ context's `domain` or `application`, and on a framework, `serde` or a database c
 - **Domain services** (`<Aggregate>Manager`) hold `Arc<dyn Port>` fields and fix an order of steps.
   Stateless domain logic is a plain `pub fn`.
 - **Methods take domain types**: no `String`, `i64`, `Duration` or timestamp in a domain or
-  application signature. The application service reads the clock and passes the time down.
+  application signature, except an error that is text (§ *Errors*). The application service reads the
+  clock and passes the time down.
 
 ## Ports
 
@@ -84,12 +85,12 @@ call that compiles and fails only when it runs.
 
 ## Errors
 
-Return a typed error where the caller reacts differently to each case, and text where the error is
-only shown to the user. The signatures in this document show the typed case.
+Return a typed error where the caller reacts differently to each case, and text (`String`) where the
+error is only shown to the user. The signatures in this document show the typed case.
 
 The typed error is one `thiserror` enum per context, in `domain/error.rs`, a variant per rule. Every
-variant reports a status through the shared kernel's trait, and one place in the primary layer turns that
-status into an HTTP code or an exit code:
+variant reports a status through the shared kernel's trait, and one place in the primary layer turns
+that status into an HTTP code or an exit code:
 
 ```rust
 pub enum DomainErrorStatus { NotFound, Conflict, Invalid, Unavailable }
@@ -123,6 +124,8 @@ no framework.
 - **An adapter maps and never computes.** A sum, a clamp or a first match is a domain function.
 - **A migration that has run anywhere is never edited.**
 - Look for OAuth, signing or retries in a maintained crate before writing them.
+- **Reading the output of a program started with `spawn()` has a time limit too.** Clippy refuses only
+  the calls that wait for the program.
 
 ## Tests
 

@@ -46,12 +46,12 @@ pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Outpu
         return Err(err);
     };
     let left = || limit.saturating_sub(began.elapsed()).max(DRAIN_GRACE);
-    let read = |reader: Option<Receiver<Vec<u8>>>| match reader {
-        Some(reader) => reader.recv_timeout(left()).map_err(|_| {
-            io::Error::new(
+    let read = |reader: Option<Receiver<io::Result<Vec<u8>>>>| match reader {
+        Some(reader) => reader.recv_timeout(left()).unwrap_or_else(|_| {
+            Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 format!("it ended, but its output was still held open after {limit:?}"),
-            )
+            ))
         }),
         None => Ok(Vec::new()),
     };
@@ -62,13 +62,14 @@ pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Outpu
     })
 }
 
-fn drain(mut stream: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
+fn drain(mut stream: impl Read + Send + 'static) -> Receiver<io::Result<Vec<u8>>> {
     let (sender, receiver) = mpsc::channel();
     // Never joined: it ends when the last holder of the pipe does.
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = stream.read_to_end(&mut bytes);
-        let _ = sender.send(bytes);
+        let read = stream.read_to_end(&mut bytes);
+        // Nobody listens any more once the limit is over.
+        let _ = sender.send(read.map(|_| bytes));
     });
     receiver
 }

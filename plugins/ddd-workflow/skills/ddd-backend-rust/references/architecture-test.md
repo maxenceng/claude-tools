@@ -1,8 +1,8 @@
 # The architecture test
 
 One crate cannot keep its contexts apart, or its domain free of a framework, with visibility alone,
-so `tests/architecture.rs` reads the source and fails on it. Copy `architecture.rs`, beside this file,
-into `tests/`, with `tempfile` as a dev-dependency, and fill in its tables:
+so `tests/architecture.rs` reads the source and fails on it. Copy `architecture.rs` and the folder
+`rust_source/`, beside this file, into `tests/`, with `tempfile` as a dev-dependency, and fill in its tables:
 
 ```rust
 const CONTEXTS: &[(&str, &[&str])] = &[("training", &["catalog"]), ("catalog", &[])];
@@ -14,12 +14,16 @@ const FORBIDDEN_IN_DOMAIN: &[&str] = &["serde", "sqlx", "axum"];
 - **`CONTEXTS`** says which context may use which. A context is a folder or a file directly under
   `src/`, with or without layers inside. One that is not listed fails, and so does an entry with no
   source.
-- **No context names another's `domain` or `application`**, even one it may use.
+- **`SHARED`** lists the modules every context may use, and **`COMPOSITION`** those that wire the
+  contexts together, which are not checked.
+- **`CLOSED`** lists what no other context names, even one that may use the context: `domain`,
+  `application`, `infrastructure::primary` and `infrastructure::secondary`.
 - **`FORBIDDEN_IN_DOMAIN`** lists every framework, serialisation and database crate the project uses.
   It applies to every `domain` module, and fails when there is none.
 
-It reads text, not types. It misses a context renamed inside braces (`use crate::{catalog as c}`),
-and it takes a submodule that has another context's name for that context.
+It reads names, not types, so it takes a submodule that has another context's name for that context.
+Rename the submodule. It reads the crate it is in: copy it into each crate that holds several
+contexts. Between crates, the dependencies in `Cargo.toml` already say which may use which.
 
 Before you trust either rule, break it on purpose and watch the test go red. A rule that has never
 failed proves nothing.

@@ -6,6 +6,8 @@ The two rules in `ddd-backend`'s `references/adapters.md` hold here too. `Comman
 good, so a tool that hangs hangs the caller, and a status query (`--help`, a process list) is no safer
 than a long job. Run it through one shared helper that kills the child at the limit and returns a
 timeout error: `capped.rs`, beside this file. Test the helper with a script that never exits.
+Clippy refuses the calls that wait, but not a read of the output of a program started with `spawn()`,
+which needs a limit too.
 
 - Only `ErrorKind::NotFound` means a file is absent. `read_to_string(path).unwrap_or_default()`
   and `.ok()` also turn a denied permission or invalid UTF-8 into "no file", so the code goes

@@ -54,7 +54,7 @@ which stays where the starter put it.
 
 In the architecture test, add `laravel::` and `#[model` to `FORBIDDEN_IN_DOMAIN`, and the framework's
 own modules to `COMPOSITION`. In `source_files.rs`, add `database/migrations` to `LOADED_WITHOUT_MOD`.
-A port returns the context's error type, never `laravel::Result`. The application layer may call
+A port returns the context's error type. The application layer may call
 `laravel::now()` and dispatch a job or event, and still returns `Result<T, <Context>Error>`, so a unit
 test can call it without the framework.
 
@@ -192,5 +192,3 @@ filtered out.
 - A `#[status]` derive on a domain error.
 - Passing an aggregate or a `#[model]` to `props!`, which exposes every column to the
   browser.
-- Using `laravel::Result` as a port's return type, which brings the framework into the
-  domain through the signature.
