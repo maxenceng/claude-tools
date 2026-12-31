@@ -226,12 +226,15 @@ fn mockall_users(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The folder holding `Cargo.lock`: this crate's own, or the workspace's above it.
+/// The folder of the workspace this crate is in, or of the crate when it is in none.
 fn project_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .find(|dir| dir.join("Cargo.lock").is_file())
-        .expect("a Cargo.lock in this crate's folder or above it")
+    let own = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let is_workspace = |dir: &&Path| {
+        read(&dir.join("Cargo.toml")).is_ok_and(|manifest| {
+            manifest.contains("\n[workspace") || manifest.starts_with("[workspace")
+        })
+    };
+    own.ancestors().find(is_workspace).unwrap_or(own)
 }
 
 fn assert_none(problems: &[String]) {

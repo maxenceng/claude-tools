@@ -3,16 +3,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The `.rs` files under `dir`, without hidden folders, Cargo's `target` and `node_modules`.
+/// The `.rs` files under `dir`, without what is hidden, Cargo's `target` and `node_modules`.
 pub fn rust_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let cannot = |err: std::io::Error| format!("{} cannot be read: {err}", dir.display());
     let mut files = Vec::new();
     for entry in fs::read_dir(dir).map_err(cannot)? {
         let path = entry.map_err(cannot)?.path();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name.starts_with('.') {
+            continue;
+        }
         let is_build = name == "target" && dir.join("Cargo.toml").is_file();
         if path.is_dir() {
-            if !is_build && !name.starts_with('.') && name != "node_modules" {
+            if !is_build && name != "node_modules" {
                 files.extend(rust_files(&path)?);
             }
         } else if name.ends_with(".rs") {

@@ -95,6 +95,15 @@ fn within<'a>(path: &'a [&'a str], context: &'a str) -> Option<&'a [&'a str]> {
     Some(rest.strip_prefix(&["self"]).unwrap_or(rest))
 }
 
+/// Whether the use of a context, given what follows its name, keeps from view what it reaches: a
+/// rename, a `*`, or `infrastructure` itself, which has open and closed layers.
+fn is_hidden(after: &[&str]) -> bool {
+    match after {
+        ["infrastructure"] | ["infrastructure", "self", ..] => true,
+        ["infrastructure", rest @ ..] | rest => matches!(rest.first(), Some(&"as" | &"*")),
+    }
+}
+
 /// Every use of a context that `contexts` does not allow, and every module it does not list.
 fn boundary_problems(src: &Path, contexts: &[(&str, &[&str])], shared: &[&str]) -> Vec<String> {
     let modules = match modules(src) {
@@ -150,10 +159,7 @@ fn boundary_problems(src: &Path, contexts: &[(&str, &[&str])], shared: &[&str]) 
                 if !uses.is_empty() && !allowed.contains(&other) {
                     problems.push(format!("{file} uses `{other}`, which `{module}` may not"));
                 } else if !shared.contains(&other) {
-                    if uses
-                        .iter()
-                        .any(|path| matches!(path.first(), Some(&"as" | &"*")))
-                    {
+                    if uses.iter().any(|path| is_hidden(path)) {
                         problems.push(format!(
                             "{file} hides what it uses of `{other}`: import that by name"
                         ));
@@ -267,6 +273,10 @@ mod the_checks {
                 "use crate::{b::{published::Id}, a::domain::Course};",
             ),
             ("a/x.rs", "use crate::b::{self, published};"),
+            (
+                "a/x.rs",
+                "use crate::b::infrastructure::{query::Q, command};",
+            ),
             ("b/x.rs", "use std::a::Thing;\nuse std::{fmt, a};"),
             ("b/x.rs", "fn f(a: u32) -> u32 { a } // a::x\n/* a::x */"),
             (
@@ -329,6 +339,26 @@ mod the_checks {
                 "b/x.rs",
                 "fn f() { let q = '\\''; super::super::a::go(q) }",
                 "uses `a`",
+            ),
+            (
+                "a/x.rs",
+                "use crate::b::infrastructure;",
+                "hides what it uses of `b`",
+            ),
+            (
+                "a/x.rs",
+                "use crate::b::infrastructure as c;",
+                "hides what it uses of `b`",
+            ),
+            (
+                "a/x.rs",
+                "use crate::b::infrastructure::{self};",
+                "hides what it uses of `b`",
+            ),
+            (
+                "a/x.rs",
+                "use crate::b::infrastructure::*;",
+                "hides what it uses of `b`",
             ),
             ("a/x.rs", "use crate::b::*;", "hides what it uses of `b`"),
             (

@@ -19,10 +19,11 @@ const FORBIDDEN_IN_DOMAIN: &[&str] = &["serde", "sqlx", "axum"];
 - **`CLOSED`** lists what no other context names, even one that may use the context: `domain`,
   `application`, `infrastructure::primary` and `infrastructure::secondary`.
 - **`FORBIDDEN_IN_DOMAIN`** lists every framework, serialisation and database crate the project uses.
-  It applies to every `domain` module, and fails when there is none.
+  It applies to every `domain` file or folder, not to an inline `mod domain { }`, and fails when there is none.
 
 It reads names, not types, so it takes a submodule that has another context's name for that context.
-Rename the submodule. It reads the crate it is in: copy it into each crate that holds several
+Rename the submodule. It does not see what `lib.rs` re-exports from a context (`use crate::Item`), so
+do not re-export there. It reads the crate it is in: copy it into each crate that holds several
 contexts. Between crates, the dependencies in `Cargo.toml` already say which may use which.
 
 Before you trust either rule, break it on purpose and watch the test go red. A rule that has never

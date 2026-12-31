@@ -72,6 +72,7 @@ lint: ## Fail on a format diff or a clippy warning
 	cargo clippy --workspace --all-targets --locked -- -D warnings $(TEST_ALLOWS)
 ```
 
+- Leave out `--lib` when no crate has a library: Cargo refuses it.
 - `capped.rs`, beside this file, is the bounded call `clippy.toml` names. Copy it into the crate that
   runs programs.
 - A call that cannot wait long, such as a `wait` on a child already killed, carries
@@ -84,9 +85,9 @@ lint: ## Fail on a format diff or a clippy warning
 ## Source files
 
 Copy `source_files.rs` and the folder `rust_source/`, beside this file, into `tests/` of one crate, with
-`tempfile` as a dev-dependency. It finds the project by its `Cargo.lock` and reads every crate below it.
+`tempfile` as a dev-dependency. It finds the workspace the crate is in and reads every crate below it.
 Have `rust_files` skip a folder of vendored crates.
 
 It follows `mod` lines from the crate roots Cargo finds by itself. A `[[bin]]` with its own `path`, or a
-file that only an `include!` names, is reported as not built. List in `LOADED_WITHOUT_MOD` a folder whose
+file that only an `include!` names, is reported as not built. A crate missing from the workspace's `members` is not reported. List in `LOADED_WITHOUT_MOD` a folder whose
 files a macro loads, or that holds fuzz targets or compile-fail cases (`tests/ui`).
