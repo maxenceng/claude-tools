@@ -24,6 +24,7 @@ file you matched when you report back.
 | an adapter that runs a program, or reads or deletes files | `references/programs-and-files.md` |
 | a test beyond a plain unit test | `references/tests.md` |
 | a boundary rule, or a new project's first context | `references/architecture-test.md` |
+| anything in a project with no `disallowed-methods` in `clippy.toml` or no `tests/source_files.rs` | `references/build-checks.md` |
 
 Before a self-review, read `ddd-backend`'s `references/frequent-mistakes.md`.
 
@@ -35,8 +36,8 @@ ids and value types others may name. Other contexts reach only `published`,
 `infrastructure::query` and `infrastructure::command`, as in `ddd-backend` § *Reaching another
 context*, with `*Payload` structs and a `to_domain()`.
 
-The domain uses no web framework, no `serde` and no database crate. `tests/architecture.rs` reads
-the source and fails on both rules.
+`tests/architecture.rs` says which context may use which. It fails on any other use, on another
+context's `domain` or `application`, and on a framework, `serde` or a database crate in a domain.
 
 ## Modelling
 
@@ -83,8 +84,11 @@ call that compiles and fails only when it runs.
 
 ## Errors
 
-Each context has one `thiserror` enum in `domain/error.rs`, a variant per rule. Every variant
-reports a status through the shared kernel's trait, and one place in the primary layer turns that
+Return a typed error where the caller reacts differently to each case, and text where the error is
+only shown to the user. The signatures in this document show the typed case.
+
+The typed error is one `thiserror` enum per context, in `domain/error.rs`, a variant per rule. Every
+variant reports a status through the shared kernel's trait, and one place in the primary layer turns that
 status into an HTTP code or an exit code:
 
 ```rust
@@ -119,12 +123,11 @@ no framework.
 - **An adapter maps and never computes.** A sum, a clamp or a first match is a domain function.
 - **A migration that has run anywhere is never edited.**
 - Look for OAuth, signing or retries in a maintained crate before writing them.
-- **Every call to an external program has a time limit**, status queries included.
 
 ## Tests
 
 - Domain and application tests are plain `#[test]` in a `#[cfg(test)] mod tests` and boot nothing.
-- Fake a port by hand, in memory, once per context. No `mockall` for a port with state.
+- Fake a port by hand, in memory, once per context.
 - A fake proves the engine, not the program behind the port: a criterion about a real program needs a
   run against it.
 - A test calls an action and compares with a named fixture:
@@ -132,8 +135,6 @@ no framework.
 
 ## Rust idioms
 
-- No `unwrap()`, `expect()` or `panic!` outside tests. Deny `clippy::unwrap_used` and
-  `clippy::expect_used`, and allow both in tests in `clippy.toml`.
 - Iterator chains, not a `mut` accumulator; a `match` that returns a value, not one that assigns.
 - **Only `ErrorKind::NotFound` means a file is absent.** `.ok()` and `unwrap_or_default()` also turn
   a denied permission into "no file". Return every other error, and never turn it into a skip.
@@ -142,12 +143,10 @@ no framework.
   deleted through it.** An empty string or `..` turns the join into the parent folder.
 - Clone an `Arc` to share a service, never an aggregate to please the borrow checker.
 - `tokio::sync::Mutex` when the guard lives across an `.await`.
-- Split a module by concern before it nears 1000 lines, and before the PR.
-- A file with no `mod` line is dropped without a warning, its tests included.
 - Comments follow `ddd-backend` § *Comments*.
 
 ## Verifying
 
-Use the project's `make` targets where it has them. Otherwise `cargo fmt --check`,
-`cargo clippy --all-targets -- -D warnings` and `cargo test`, each read from its own captured exit
+Use the project's `make` targets where it has them. Otherwise `cargo fmt --check`, the two clippy
+passes in `references/build-checks.md` and `cargo test`, each read from its own captured exit
 code, never from a pipeline. A new warning on a touched line is a defect of the change.

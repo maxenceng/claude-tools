@@ -1,0 +1,91 @@
+# The build checks
+
+These checks hold the rules below, so the skill does not repeat them. A project that lacks one adds
+it before new code relies on it.
+
+| The build fails on | Held by |
+|---|---|
+| `unwrap`, `expect` or `panic!` outside tests | clippy |
+| a call to an external program with no time limit | clippy, `disallowed-methods` |
+| a Rust file over 1000 lines: split it by concern | `tests/source_files.rs` |
+| a Rust file no `mod` line reaches, which the compiler drops without a word, tests included | `tests/source_files.rs` |
+| a dependency on `mockall`: fake the port by hand | `tests/source_files.rs` |
+| a context using one it may not, or a framework in the domain | `tests/architecture.rs`, see `architecture-test.md` |
+
+Before you trust a check, break its rule on purpose and watch it fail.
+
+## Clippy
+
+In the root `Cargo.toml` (`[lints.rust]` and `[lints.clippy]` in a project of one crate):
+
+```toml
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+disallowed_methods = "warn"
+```
+
+In a workspace, every member's `Cargo.toml` also needs this. A member without it is not checked,
+and nothing says so:
+
+```toml
+[lints]
+workspace = true
+```
+
+`clippy.toml`, at the root:
+
+```toml
+disallowed-methods = [
+    { path = "std::process::Command::output", reason = "waits forever; use `capped::output` with a time limit" },
+    { path = "std::process::Command::status", reason = "waits forever; use `capped::output` with a time limit" },
+    { path = "std::process::Child::wait", reason = "waits forever; poll `try_wait` up to a deadline" },
+    { path = "std::process::Child::wait_with_output", reason = "waits forever; use `capped::output` with a time limit" },
+    { path = "tokio::process::Command::output", reason = "waits forever; use the helper with a time limit" },
+    { path = "tokio::process::Command::status", reason = "waits forever; use the helper with a time limit" },
+    { path = "tokio::process::Child::wait", reason = "waits forever; use the helper with a time limit" },
+    { path = "tokio::process::Child::wait_with_output", reason = "waits forever; use the helper with a time limit" },
+]
+```
+
+The `tokio` lines do nothing in a project without `tokio`. In one that has it, the helper is a function
+that awaits the call inside `tokio::time::timeout`, on a command set to `kill_on_drop(true)`, and
+carries the `#[expect]` below.
+
+Clippy runs twice, because its `allow-*-in-tests` settings miss a helper function in `tests/`, and
+`disallowed_methods` has none:
+
+```make
+# What a test may do and shipped code may not.
+TEST_ALLOWS := -A clippy::unwrap_used -A clippy::expect_used -A clippy::panic -A clippy::disallowed_methods
+
+lint: ## Fail on a format diff or a clippy warning
+	cargo fmt --all --check
+	cargo clippy --workspace --locked -- -D warnings
+	cargo clippy --workspace --all-targets --locked -- -D warnings $(TEST_ALLOWS)
+```
+
+- `capped.rs`, beside this file, is the bounded call `clippy.toml` names. Copy it into the crate that
+  runs programs.
+- A call that cannot wait long, such as a `wait` on a child already killed, carries
+  `#[expect(clippy::disallowed_methods, reason = "...")]`. Unlike an `allow`, it fails once the call
+  is gone.
+- A dev-only testkit crate is compiled by the first pass, so its `lib.rs` opens with
+  `#![allow(clippy::expect_used, clippy::panic, clippy::disallowed_methods, reason = "...")]`.
+- `clippy::panic` does not see `assert!` or `unreachable!`.
+
+## Source files
+
+Copy `source_files.rs`, beside this file, into `tests/` of one crate, with `tempfile` as a
+dev-dependency. It finds the project by its `Cargo.lock`, and reads a crate at the root and those
+under `crates/`. For members in another folder, change `sources`.
+
+It follows `mod` lines from the crate roots Cargo finds by itself. A `[[bin]]` with its own `path`, or a
+file that only an `include!` names, is reported as not built. List a folder whose files a macro loads in
+`LOADED_WITHOUT_MOD`.
