@@ -406,7 +406,8 @@ the fix, and this toolkit does not do it for you.
 frontend toolchain at the versions it was written against, with no Dependabot or Renovate
 configuration. A project generated a year from now starts a year behind.
 
-**Verify before pushing.** `./scripts/verify-plugin.sh` checks every plugin's manifests
+**Verify before pushing.** `make verify` runs the first three checks below, and `make test` only
+the test suites. `./scripts/verify-plugin.sh` checks every plugin's manifests
 and frontmatter; `claude plugin validate .` is a second, independently maintained gate on
 the marketplace manifest; `./scripts/check-plugin-version-bump.sh <base-ref>` fails when a
 plugin's files changed without its `plugin.json` version moving — required because `claude
