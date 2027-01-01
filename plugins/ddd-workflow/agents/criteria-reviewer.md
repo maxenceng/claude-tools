@@ -24,6 +24,11 @@ the test's assertion, not its name. A test that would still pass with the behavi
 demonstrates nothing. Run a single test when reading it leaves you unsure; the full suite has
 already run.
 
+A criterion about "each" or "every" item stays **partial** until all the items are listed and
+counted. List them from the code, by command where you can, judge each one, and give both
+counts: how many there are and how many meet it. It is **met** only when the two are equal. A
+sample shows only that the sample passes.
+
 Judge the criterion as it is worded. Where the wording allows two readings and the code
 picked one, say which one it picked.
 
