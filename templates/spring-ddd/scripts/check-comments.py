@@ -11,6 +11,11 @@ import tokenize
 import warnings
 from collections import Counter, namedtuple
 
+try:
+    import tomllib
+except ImportError:
+    tomllib = None
+
 BASES = ("origin/main", "main")
 OPT_OUT = os.path.join(".claude", "allow-comments")
 
@@ -463,14 +468,31 @@ def scan_make(text):
             position += 1
 
 
+PARSER_DIRECTIVE = re.compile(r"#[ \t]*(syntax|escape|check)[ \t]*=[ \t]*\S+[ \t]*", re.I)
+
+
+def syntax_line(lines):
+    for index, line in enumerate(lines):
+        directive = PARSER_DIRECTIVE.fullmatch(line.rstrip("\n"))
+        if not directive:
+            return None
+        if directive.group(1).lower() == "syntax":
+            return index
+    return None
+
+
 def scan_dockerfile(text):
     lines = lines_of(text)
+    syntax = syntax_line(lines)
     offsets, position = [], 0
     for line in lines:
         offsets.append(position)
         position += len(line)
     index = 0
     while index < len(lines):
+        if index == syntax:
+            index += 1
+            continue
         if lines[index].lstrip().startswith("#"):
             yield offsets[index] + lines[index].index("#"), offsets[index] + len(lines[index].rstrip("\n"))
             index += 1
@@ -579,14 +601,40 @@ def scan_yaml(text):
             position, value = position + 1, False
 
 
+SCRIPT_BLOCK = re.compile(r"^# /// script\n((?:#(?: [^\n]*)?\n)+)# ///$", re.M)
+SCRIPT_FIELDS = {"requires-python": str, "dependencies": list, "tool": dict}
+
+
+def script_metadata(text):
+    blocks = list(SCRIPT_BLOCK.finditer(text))
+    if len(blocks) != 1:
+        return range(0), []
+    if tomllib is None:
+        raise Unreadable("checking its `# /// script` block needs Python 3.11 or later")
+    block = blocks[0]
+    content = "".join(line[2:] or "\n" for line in lines_of(block.group(1)))
+    try:
+        fields = tomllib.loads(content)
+    except tomllib.TOMLDecodeError:
+        return range(0), []
+    if not fields or not all(isinstance(value, SCRIPT_FIELDS.get(name, ())) for name, value in fields.items()):
+        return range(0), []
+    inner = {content.count("\n", 0, start) for start, _ in by_pattern("toml")(content)}
+    first_line = text.count("\n", 0, block.start()) + 2
+    return range(block.start(), block.end()), [first_line + number for number in sorted(inner)]
+
+
 def scan_python(text):
     line_offsets = [0]
     for line in lines_of(text):
         line_offsets.append(line_offsets[-1] + len(line))
+    metadata, commented = script_metadata(text)
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
             if token.type == tokenize.COMMENT:
                 begin = line_offsets[token.start[0] - 1] + token.start[1]
+                if begin in metadata and token.start[0] not in commented:
+                    continue
                 yield begin, begin + len(token.string)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -719,7 +767,8 @@ def check(root, bases):
 
 
 WHERE_A_REASON_GOES = ("A reason goes in a name, a test, an ADR or the ticket. Only what a tool reads stays: a shebang, "
-                       "a shellcheck directive, a lint exception with its reason, and Makefile `## ` target help.")
+                       "a shellcheck directive, a lint exception with its reason, Makefile `## ` target help, a `# syntax=` "
+                       "line that opens a Dockerfile, and a Python `# /// script` block.")
 
 
 def hook_is_off(path):

@@ -18,11 +18,12 @@ ADR 0007 exempted the rule holders because an `ArchRule` field has no name that 
 ## Decision
 
 Source code, scripts, Makefiles, Dockerfiles, YAML, TOML, SQL, XML and properties files carry no comment.
-Documentation comments, Python docstrings and strings that stand alone as a statement are comments. There is no exemption for a folder or a kind of
-file.
+Documentation comments, Python docstrings and strings that stand alone as a statement are comments. There is
+no exemption for a folder or a kind of file.
 
 Only what a tool reads stays, from one list: a shebang, a `shellcheck` directive, a lint exception with its
-reason, and the `## ` help of a Makefile target. A lint exception without a reason fails.
+reason, the `## ` help of a Makefile target, the `# syntax=` line that opens a Dockerfile, and a Python script's
+`# /// script` block. A lint exception without a reason fails.
 
 A reason goes in a name, a test, a rule's `.because(...)`, an assertion's `.as(...)`, an ADR or the ticket.
 A limit chosen on purpose is written in the ticket's *Notes* or an ADR's *Consequences*.

@@ -16,8 +16,15 @@ comment read more authoritatively than the code.
 | a shellcheck directive | `# shellcheck source=bin/lib.sh` |
 | a lint exception with its reason | `// eslint-disable-next-line no-console -- the command prints` |
 | a Makefile target's help | `test: ## Run every test` |
+| the `syntax` line that opens a Dockerfile | `# syntax=docker/dockerfile:1` |
+| a Python script's `# /// script` block | `# dependencies = ["pyyaml"]` between `# /// script` and `# ///` |
 
-The list is fixed. `// SAFETY:` is not on it: the reason goes in the name of the function that holds the
+The list is fixed, and the last two are kept only where their tool reads them. `# syntax=` comes before the first
+instruction, blank line and ordinary comment, with nothing after its value. The script block is closed, there is
+one, and it holds TOML with no other top-level names than `requires-python`, `dependencies` and `tool`. A comment
+inside the block is refused.
+
+`// SAFETY:` is not on it: the reason goes in the name of the function that holds the
 `unsafe` block, or an ADR. A lint exception without a reason is refused, `shellcheck disable` included. In Rust
 the exception is an attribute: `#[expect(lint, reason = "...")]`.
 

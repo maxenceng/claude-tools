@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from support import load
 
@@ -44,10 +45,21 @@ FOUND = {
         ("x = 1  # why\n", [1]),
         ('"""Module."""\n\n\ndef f():\n    """Function."""\n    return "# text"\n', [1, 4 + 1]),
         ('A = 1\n"""what A is"""\n', [2]),
+        ("# syntax=docker/dockerfile:1\n", [1]),
+        ("# /// script\n# dependencies = ['b']\nimport b\n", [1, 2]),
+        ("# /// script\n# we need b here\n# ///\n", [1, 2, 3]),
+        ("# /// script\n# note = 'we need b here'\n# ///\n", [1, 2, 3]),
+        ("# /// script\n# dependencies = 'we need b here'\n# ///\n", [1, 2, 3]),
+        ("# /// script\n# ///\n", [1, 2]),
+        ("# /// notes\n# dependencies = ['b']\n# ///\n", [1, 2, 3]),
+        ("# /// script\n# # why\n# dependencies = ['b'] # why\n# requires-python = '>=3'\n# ///\n", [2, 3]),
+        ("# why\n# /// script\n# dependencies = ['b']\n# ///\n# why\nimport b # why\n", [1, 5, 6]),
+        ("# /// script\n# dependencies = []\n# ///\n\n# /// script\n# dependencies = []\n# ///\n", [1, 2, 3, 5, 6, 7]),
         ('def f():\n    x = 1\n    """not first"""\n', [3]),
         ('class A:\n    """Two\n    lines."""\n', [2]),
     ],
     "a.sh": [
+        ("# syntax=docker/dockerfile:1\n# /// script\n# dependencies = []\n# ///\n", [1, 2, 3, 4]),
         ("#!/bin/sh\n# why\necho a # why\n", [2, 3]),
         ("x=$(echo a # why\n)\n", [1]),
         ("cat <<EOF # why\n# text\nEOF\n# why\n", [1, 4]),
@@ -73,7 +85,14 @@ FOUND = {
         ("a:\n\techo b \\\n\t  c # why\n", [3]),
     ],
     "Dockerfile": [
-        ("# syntax=docker/dockerfile:1\nFROM a\n", [1]),
+        ("FROM a\n# syntax=docker/dockerfile:1\n", [2]),
+        ("\n# syntax=docker/dockerfile:1\nFROM a\n", [2]),
+        ("# why\n# syntax=docker/dockerfile:1\nFROM a\n", [1, 2]),
+        ("# syntax=docker/dockerfile:1\n# why\nFROM a # b\n", [2]),
+        ("# syntax=docker/dockerfile:1 because of heredocs\nFROM a\n", [1]),
+        ("# syntax=a\n# syntax=b\nFROM a\n", [2]),
+        ("# syntax is fixed\nFROM a\n", [1]),
+        ("# escape=`\nFROM a\n", [1]),
         ("FROM a\nRUN b \\\n  # why\n  && c\n", [3]),
         ("RUN a # why\n", [1]),
         ("RUN <<EOF\n# text\nEOF\n# why\n", [4]),
@@ -134,10 +153,13 @@ READ_BY_A_TOOL = {
              "// @ts-expect-error the library types this wrong\n"],
     "a.tsx": ["const v = <p>{/* eslint-disable-next-line a -- the copy is fixed */}</p>\n"],
     "a.css": ["/* stylelint-disable a -- the vendor needs it */\n"],
-    "a.py": ["import a  # noqa: E402 the path is set above\n", "a = b  # type: ignore[c]  # untyped library\n"],
+    "a.py": ["import a  # noqa: E402 the path is set above\n", "a = b  # type: ignore[c]  # untyped library\n",
+             "#!/usr/bin/env -S uv run --script\n# /// script\n# requires-python = '>=3.11'\n# dependencies = ['b#c']\n#\n"
+             "# [tool.uv]\n# exclude-newer = '2026-01-01T00:00:00Z'\n# ///\nimport b\n"],
     "A.java": ["int a; // NOPMD the framework reads it\n"],
     "a.yml": ["# yamllint disable-line rule:line-length the key is one word\na: b\n"],
-    "Dockerfile": ["# hadolint ignore=DL3008 the base image pins it\nRUN a\n"],
+    "Dockerfile": ["# hadolint ignore=DL3008 the base image pins it\nRUN a\n", "# syntax=docker/dockerfile:1\nFROM a\n",
+                   "#SYNTAX = docker/dockerfile:1\n\nFROM a\n"],
 }
 
 WITHOUT_A_REASON_BEHIND_ANOTHER_DIRECTIVE = {
@@ -202,6 +224,12 @@ class Detection(unittest.TestCase):
     def test_a_script_without_a_suffix_is_known_by_its_shebang(self):
         self.assertEqual([2], [c.line for c in detector.comments_in("bin/run", "#!/usr/bin/env python3\n# why\n")])
         self.assertEqual([], detector.comments_in("LICENSE", "# why\n"))
+
+    def test_says_so_when_this_python_cannot_read_a_script_block(self):
+        with mock.patch.object(detector, "tomllib", None):
+            self.assertEqual([], detector.comments_in("a.py", "import a\n"))
+            with self.assertRaisesRegex(detector.Unreadable, "needs Python 3.11"):
+                detector.comments_in("a.py", "# /// script\n# dependencies = []\n# ///\n")
 
     def test_windows_line_endings_keep_the_line_numbers(self):
         self.assertEqual([2], [c.line for c in detector.comments_in("a.sh", "echo a\r\n# why\r\n")])

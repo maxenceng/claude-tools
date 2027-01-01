@@ -29,6 +29,10 @@ the interpreter's own tokenizer. Every other language has a small scanner, as a 
 Python docstrings are comments, as Javadoc and TSDoc are, and so is any string that is a statement by itself.
 Left out, they would be where comments go next.
 
+`# syntax=` at the top of a Dockerfile and a Python script's `# /// script` block are on the list, because their
+tools have no other place to read them from. Each is accepted only in the form its tool reads, so neither can
+carry an ordinary comment. A lint exception needs a reason in every language, `shellcheck disable` included.
+
 The template holds a copy, because CI has no plugin installed. A test compares the two.
 
 ## Consequences
@@ -42,9 +46,11 @@ Files nobody has touched keep their comments.
 - The hook does not see what a shell command writes. The check does, later.
 - The hook judges a file marked `linguist-generated`, and the check leaves it out.
 - The hook lets through a Python file it cannot parse, and the check fails on one.
+- A file with a `# /// script` block can only be checked by Python 3.11 or later, which reads TOML. An older one fails
+  the check, and the hook lets the file through.
 - In YAML, an unquoted value that wraps onto a line starting with an unclosed quote is misread, and a later `#` in
   a string can be reported. Quote the value.
 - A directive that is not on the list is refused even when a tool reads it: `/// <reference>` in TypeScript,
-  `# syntax=` in a Dockerfile, a `# /// script` block in Python, `--changeset` in Liquibase SQL. Worth adding one
-  to the list when a project needs it and has no other way to say it.
+  `# escape=` in a Dockerfile, `--changeset` in Liquibase SQL. Worth adding one to the list when a
+  project needs it and has no other way to say it.
 - An empty diff passes, so a push to `main` checks nothing. The pull request did.

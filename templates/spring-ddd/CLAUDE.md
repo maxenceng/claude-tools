@@ -98,8 +98,9 @@ Settled. Act on these rather than asking.
   not reported and left. Only a finding that forks the design waits to be raised.
 - Code and config carry no comments, javadoc and docstrings included. A reason goes in a name, a
   test, a rule's `.because(...)`, an ADR or the ticket. Only what a tool reads stays: a shebang, a
-  `shellcheck` directive, a lint exception with its reason, and Makefile `## ` help. A file you change
-  ends up with none. `make comment-check` enforces it — ADR 0022.
+  `shellcheck` directive, a lint exception with its reason, Makefile `## ` help, the `# syntax=`
+  line that opens a Dockerfile, and a Python `# /// script` block. A file you change ends up
+  with none. `make comment-check` enforces it — ADR 0022.
 - A limit deliberately chosen is written in the ticket's *Notes* or an ADR's *Consequences*: what it
   cannot do, then what would make it worth closing. `/project-retro debt` collects these. A limit
   nobody chose is not debt, it is an oversight — raise it instead.
