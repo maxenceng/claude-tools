@@ -1,15 +1,9 @@
-# One verb surface for humans, hooks, CI and coding agents, so nothing has to
-# reconstruct a build invocation from memory.
-
 SHELL := /bin/bash
 MVN   := ./mvnw -B
 
-# Zensical is 0.x and ignores an unknown plugin silently, so a bump is a deliberate edit (ADR 0019).
 ZENSICAL_VERSION := 0.0.73
 ZENSICAL := uvx zensical==$(ZENSICAL_VERSION)
 
-# Keep an already-correct JAVA_HOME (CI sets one), else find a local JDK 25. A JRE is
-# skipped because it looks fine until compilation starts.
 JAVAC_OK := $(shell [ -x "$(JAVA_HOME)/bin/javac" ] && "$(JAVA_HOME)/bin/javac" -version 2>&1 | grep -q '^javac 25' && echo yes)
 ifneq ($(JAVAC_OK),yes)
 JDK25 := $(shell for d in "$$HOME"/.jdks/jdk-25* /usr/lib/jvm/*25*; do [ -x "$$d/bin/javac" ] && echo "$$d" && break; done)
@@ -20,9 +14,9 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor build test test-one arch diagrams docs docs-serve fmt lint dup config-check adr-check adr-index
+.PHONY: help doctor build test test-one arch diagrams docs docs-serve fmt lint dup comment-check adr-check adr-index
 .PHONY: ticket-check round-trip-check guard-fixtures guard-harness
-.PHONY: no-skipped-tests test-comment-check run openapi openapi-check ci verify verify-report pr-checks clean
+.PHONY: no-skipped-tests run openapi openapi-check ci verify verify-report pr-checks clean
 .PHONY: fe-install fe-check fe-lint fe-ci fe-build openapi-client
 
 help: ## Show available targets
@@ -63,17 +57,14 @@ lint: ## Verify formatting without touching files
 dup: ## Fail on copy-pasted code
 	$(MVN) pmd:cpd-check
 
-config-check: ## Fail on a config comment that explains the tool rather than the choice
-	@python3 scripts/check-config-comments.py
+comment-check: ## Fail on a comment in a code or config file changed since main
+	@python3 scripts/check-comments.py
 
 adr-check: ## Fail on a duplicate or missing ADR number, or a stale docs/adr/README.md
 	@python3 scripts/check-adr-numbers.py
 
 adr-index: ## Write docs/adr/README.md, the index of every ADR
 	@python3 scripts/write-adr-index.py
-
-test-comment-check: ## Fail on a comment under src/test, where the test name is the explanation
-	@python3 scripts/check-test-comments.py
 
 ticket-check: ## Fail on an issue number or URL named outside the record, with no network
 	@python3 scripts/check-ticket-references.py
@@ -121,10 +112,8 @@ fe-build: ## Build the frontend bundle
 openapi-client: ## Regenerate the typed API client from docs/openapi.json
 	$(MAKE) -C frontend openapi-client
 
-ci: lint config-check adr-check ticket-check round-trip-check test-comment-check guard-fixtures guard-harness test dup ## The backend job's first step, cheapest check first
+ci: lint comment-check adr-check ticket-check round-trip-check guard-fixtures guard-harness test dup ## The backend job's first step, cheapest check first
 
-# CI runs these targets in this order. Adding a step to one without the other is what
-# makes "it passed locally" stop meaning anything.
 verify: ## Everything CI runs, backend and frontend, in the order CI runs it
 	$(MAKE) ci
 	$(MAKE) docs

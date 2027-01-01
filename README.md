@@ -82,7 +82,7 @@ fits the domain model and this plugin's conventions, and whether it does what it
 ### Skills
 
 - `ddd-backend` — conventions for aggregates, ports, adapters, error handling, the
-  OpenAPI contract, tests and comments. Loaded when writing backend code, not on every
+  OpenAPI contract and tests. Loaded when writing backend code, not on every
   request.
 - `ddd-backend-rust` — the same conventions for Rust: contexts as modules, ports as traits,
   one error enum per context, adapters that run programs or touch files, and a source-reading
@@ -101,9 +101,16 @@ fits the domain model and this plugin's conventions, and whether it does what it
   vocabulary itself is `mattpocock-skills:codebase-design`.
 - `project-retro` — turns repeated work, repeated corrections, and duplicated code into
   build checks, Make targets, hooks or skills. `/project-retro dup` only scans for copy-paste.
-  `/project-retro debt` collects the limits this project chose to live with, from `deferred:`
-  markers in code, ADR *Consequences* and ticket *Notes*, into one ledger: a deferral written
-  down in three places is written down nowhere.
+  `/project-retro debt` collects the limits this project chose to live with, from ADR
+  *Consequences* and ticket *Notes*, into one ledger.
+
+### No comments in code
+
+Code and config files carry no comments. A hook refuses an edit that adds one, and says where the
+reason goes instead: a name, a test, an ADR or the ticket. Lines a tool reads stay, such as a shebang or a
+lint exception with its reason. The hook is on in every project where the plugin is active; an empty
+`.claude/allow-comments` file turns it off in one. Projects made from the template also run
+`scripts/check-comments.py`, which fails when a changed file holds a comment.
 
 ### Commands
 

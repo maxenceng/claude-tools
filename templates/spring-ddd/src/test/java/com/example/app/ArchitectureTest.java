@@ -40,13 +40,6 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 
-/**
- * Executable architecture. Every rule here is one that no longer needs to be
- * described in prose, reviewed by hand, or repeated to a coding agent.
- *
- * <p>Layering within a bounded context: infrastructure -> application -> domain.
- * Dependencies always point inward.
- */
 @AnalyzeClasses(
 		packages = "com.example.app",
 		importOptions = ImportOption.DoNotIncludeTests.class)
@@ -126,15 +119,6 @@ class ArchitectureTest {
 			.should()
 			.haveNameMatching("set[A-Z].*")
 			.because("aggregates expose intent-revealing behaviour, not setters");
-
-	// ---------------------------------------------------------------------------
-	// Shape of a bounded context.
-	//
-	// The rules above keep dependencies pointing inward. These keep a new context
-	// looking like `training`, which is the part a reviewer would otherwise have to
-	// check by reading. They are what makes "copy the shape of training" enforceable
-	// rather than advisory.
-	// ---------------------------------------------------------------------------
 
 	@ArchTest
 	static final ArchRule use_cases_are_named_application_services = classes()
@@ -234,14 +218,6 @@ class ArchitectureTest {
 			.because("a bean's own @Value config is a private field, never a constructor or @Bean method "
 					+ "parameter - ADR 0013");
 
-	/**
-	 * A port is a dependency the domain declares and a domain service holds. An adapter that
-	 * holds one is a second place deciding what a missing row or a failed call means, and the
-	 * manager stops being the only entry to the use case.
-	 *
-	 * <p>Adapters still <em>implement</em> ports. This constrains what they hold, not what
-	 * they satisfy.
-	 */
 	@ArchTest
 	static final ArchRule ports_are_held_only_by_the_domain = fields()
 			.that()
@@ -249,13 +225,10 @@ class ArchitectureTest {
 			.should()
 			.beDeclaredInClassesThat()
 			.resideInAPackage("..domain..")
-			.because("a port is held by the domain service that needs it, not by an adapter");
+			.because("a port is held by the domain service that needs it, not by an adapter: an adapter that "
+					+ "holds one is a second place deciding what a missing row or a failed call means, and the "
+					+ "manager stops being the only entry to the use case. Adapters still implement ports");
 
-	/**
-	 * Driven adapters are called by the domain through a port; they do not call inward
-	 * themselves. Reaching for an application service from {@code secondary} inverts the
-	 * direction everything else points.
-	 */
 	@ArchTest
 	static final ArchRule driven_adapters_do_not_call_the_application_layer = noClasses()
 			.that()
@@ -263,7 +236,8 @@ class ArchitectureTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAPackage("..application..")
-			.because("what is in secondary stays in secondary");
+			.because("what is in secondary stays in secondary: the domain calls a driven adapter through a port, and "
+					+ "calling inward from there inverts the direction everything else points");
 
 	@ArchTest
 	static final ArchRule another_context_reaches_a_query_or_command_package_only_from_a_driven_adapter = noClasses()
@@ -275,16 +249,6 @@ class ArchitectureTest {
 			.because("a context asks or tells another only from its own driven adapter - ADR 0012; anything "
 					+ "else could skip the domain service that decides what the answer or the write means");
 
-	/**
-	 * A value object wraps one thing. A domain record holding several holds value objects,
-	 * not raw values — so a primitive or a JDK type appears in exactly one place, the type
-	 * that gives it a name and a rule. {@code boolean} is the exception: there is nothing to
-	 * validate and no name worth inventing.
-	 *
-	 * <p>The payoff is not tidiness. Every rule belonging to the raw value — a format, a
-	 * bound, a {@code toString} that must not print it — then has one home, and each type
-	 * holding it inherits that rule instead of remembering it.
-	 */
 	@ArchTest
 	static final ArchRule composite_domain_types_hold_value_objects = classes()
 			.that()
@@ -298,7 +262,10 @@ class ArchitectureTest {
 			.and()
 			.haveSimpleNameNotEndingWith("Builder")
 			.should(holdOnlyDomainTypesWhenTheyHoldMoreThanOne())
-			.because("a raw value belongs in the value object that names it, not spread across the types that use it");
+			.because("a raw value belongs in the value object that names it, not spread across the types that use it: "
+					+ "its format, its bound or a toString that must not print it then has one home. A boolean is "
+					+ "allowed, having nothing to validate. So are a List, a Map and a Pair, which name nothing "
+					+ "themselves and are judged by what they carry");
 
 	@ArchTest
 	static final ArchRule composite_domain_types_are_built_through_their_own_builder = classes()
@@ -321,11 +288,6 @@ class ArchitectureTest {
 					+ "and managers the application layer wires into it once, not data a reordered argument could "
 					+ "silently corrupt");
 
-	/**
-	 * The three carriers a composite may hold raw, because naming them names nothing: a list, a map
-	 * and a pair are shapes rather than values, and what they carry is already a domain type. Pair
-	 * is matched by simple name so that whichever one a project adopts is covered.
-	 */
 	private static final Set<String> CARRIERS_WITH_NOTHING_TO_NAME = Set.of(List.class.getName(), Map.class.getName());
 
 	private static List<JavaField> nonStaticFields(JavaClass type) {

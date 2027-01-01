@@ -5,21 +5,14 @@ on:
     branches: [main]
   pull_request:
 
-# Nothing here writes to the repository, and a workflow that only reads cannot be turned
-# into one that pushes by a compromised action or a dependency it pulls in.
 permissions:
   contents: read
 
-# Cancel superseded runs on the same branch — the older result is no longer interesting.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # template and archetype take minutes of Maven, npm and a full project build; most PRs
-  # only touch plugins/. Plain git diff rather than a paths-filter action, so nothing
-  # third-party runs and the token stays read-only. Fails open: an unknown base (new
-  # branch push, force-push) runs everything.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -42,16 +35,11 @@ jobs:
             echo "template=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The plugin is what people install, and a malformed manifest fails at install time in
-  # someone else's session with an error that does not name the file. Cheapest job, so it
-  # runs first and fails fast.
   plugin:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          # check-plugin-version-bump.sh diffs against the PR's base branch, which a
-          # shallow (depth-1) checkout does not have history for.
           fetch-depth: 0
 
       - name: Validate manifests, frontmatter and cross-references
@@ -59,18 +47,18 @@ jobs:
           pip install --quiet --break-system-packages pyyaml
           ./scripts/verify-plugin.sh
 
+      - name: No comment in a changed file
+        run: ./plugins/ddd-workflow/scripts/check-comments.py
+
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
 
-      # A second gate on the manifest, maintained by Anthropic rather than by this repo.
       - name: Validate with the official plugin CLI
         run: |
           npm install --global @anthropic-ai/claude-code@latest
           claude plugin validate .
 
-      # PR-only: nothing to diff a version bump against on a plain push. BASE_REF goes
-      # through env, not inline, so a branch name can't be read as shell syntax.
       - name: Require a version bump when a plugin's files change
         if: github.event_name == 'pull_request'
         env:
@@ -79,8 +67,6 @@ jobs:
           git fetch origin "$BASE_REF" --depth=1
           ./scripts/check-plugin-version-bump.sh "origin/$BASE_REF"
 
-  # The template is the readable, buildable source. If it does not build, nothing
-  # downstream can.
   template:
     needs: changes
     if: needs.changes.outputs.template == 'true'
@@ -90,6 +76,8 @@ jobs:
         working-directory: templates/spring-ddd
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -103,24 +91,15 @@ jobs:
           cache: npm
           cache-dependency-path: templates/spring-ddd/frontend/package-lock.json
 
-      # The template's `make verify` builds its docs site through uvx.
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.3
 
       - name: Install frontend dependencies
         run: make -C frontend install
 
-      # `make verify` is defined to run exactly what the template's own workflow runs, so
-      # calling it here exercises every check a generated project will get -- including
-      # check-openapi.sh and check-no-skipped-tests.py, whose own workflow only ever runs
-      # inside a generated project and which would otherwise rot unnoticed.
       - name: Everything the template's own pipeline runs
         run: make verify
 
-  # The check that actually matters: a project generated from the archetype has to
-  # build. The template building says nothing about whether the descriptor still copies
-  # every file, filters the right ones, or restores the executable bit — and those break
-  # silently, surfacing only when someone starts a new project.
   archetype:
     needs: changes
     if: needs.changes.outputs.template == 'true'
@@ -141,8 +120,5 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.3
 
-      # Generates the archetype, installs it, generates a project, asserts the things the
-      # archetype format cannot express, then builds both halves. Identical to what runs
-      # locally, so a green run here means the same script passed there.
       - name: Generate a project and build it
         run: ./scripts/verify-archetype.sh

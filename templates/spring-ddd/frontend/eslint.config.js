@@ -1,5 +1,3 @@
-// Vercel's style guide is archived and .eslintrc-only, so its rules are rebuilt here on
-// maintained plugins — at `error`, because a rule that only warns is one nobody follows.
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs'
 import js from '@eslint/js'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
@@ -18,7 +16,6 @@ const STYLING_ON_ELEMENTS = {
   message: 'Styling belongs to the design system: compose src/design-system components instead of className or style.',
 }
 
-// A pattern is no easier to read than a magic string, so it is named the same way.
 const NAMED_PATTERNS = [
   {
     selector:
@@ -160,7 +157,6 @@ export default tseslint.config(
   { files: ['*.js', 'eslint/**/*.js'], languageOptions: { globals: globals.node } },
 
   {
-    // A rule's test cases are source code, template literals included, held in strings.
     files: ['eslint/**/*.test.js'],
     rules: { 'no-template-curly-in-string': 'off' },
   },
@@ -190,13 +186,12 @@ export default tseslint.config(
     rules: {
       ...vercelReact,
       ...vercelTypescript,
-      // The presets leave these at `warn`; here nothing only warns.
       'react-hooks/exhaustive-deps': 'error',
       'react-hooks/incompatible-library': 'error',
       'react-hooks/unsupported-syntax': 'error',
 
       'local/no-literal-copy': 'error',
-      'local/no-jsx-comments': 'error',
+      'local/no-empty-jsx-expression': 'error',
       'no-restricted-syntax': [
         'error',
         STYLING_ON_ELEMENTS,
@@ -211,26 +206,21 @@ export default tseslint.config(
   {
     files: DESIGN_SYSTEM,
     rules: {
-      // A union here is a token axis (`tone`, `gap`), so it stays a union.
       'no-restricted-syntax': ['error', ...NAMED_PATTERNS, ...NO_NESTED_FUNCTIONS],
       'no-restricted-imports': 'off',
     },
   },
 
   {
-    // The entry point loads the design system's global stylesheets, once.
     files: ['src/main.tsx'],
     rules: { 'no-restricted-imports': 'off' },
   },
 
   {
-    // A test renders fixture copy and asserts on it; that copy is not the product's.
-    // A `getByText(/…/)` matcher is the assertion itself, so a test's patterns stay inline.
     files: TESTS,
     rules: {
       'no-restricted-syntax': ['error', STYLING_ON_ELEMENTS, ...NO_NESTED_FUNCTIONS],
       'local/no-literal-copy': 'off',
-      // `input.form!`: a test reaching a node it has just rendered fails loudly if it is absent.
       '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },

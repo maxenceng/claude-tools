@@ -1,48 +1,66 @@
-# Comments
+# No comments
 
-Comment the decision, not the mechanics. `enroll()` returning a new `Course` needs no
-comment; *why* it re-checks capacity when the caller already did is worth two lines,
-because the next reader will otherwise delete the check as redundant.
+This is the one statement of the rule, for every language. Source code, scripts, Makefiles,
+Dockerfiles, YAML, TOML, SQL, XML and properties files carry no comment. Documentation comments count:
+`///`, `//!`, Javadoc, TSDoc, Python docstrings and any other string that stands alone as a statement.
 
-Two lines is the ceiling, not the target, and it buys less outside Java. `pom.xml`,
-`compose.yaml`, `application.properties`, the `Makefile` and CI workflows get a line at
-most and usually nothing: their readers already know the tools, and a paragraph on how
-Docker publishes a port reads as a prompt rather than as code. A dependency that is easy
-to get wrong earns one line naming the trap. Everything else earns silence — including,
-especially, the reasoning you found interesting while working it out.
+A comment is a second description that nothing keeps in step. No compiler checks it and no test fails
+when it goes stale. `Seats` was documented as rejecting zero while its assertion accepted zero, and the
+comment read more authoritatively than the code.
 
-Class- and method-level javadoc runs longer, but the ceiling still applies to what it is
-allowed to restate. State what the type is once. Where an ADR already carries the
-decision's reasoning, name its number and stop — `CapturedAt` citing "ADR 0028" needs no
-second sentence re-arguing what 0028 already argues. A paragraph earns its place only for
-a decision the ADR does not cover, such as `CapturedAt` living on the listing rather than
-inside `Price`.
+## Only what a tool reads stays
 
-Check a comment against the code before trusting it, especially one that sounds precise.
-`Seats` was documented as rejecting zero while its assertion accepted zero, and zero is
-what every new course is created with — the comment had been wrong for as long as it had
-existed, and it read more authoritatively than the code.
+| Kept | For example |
+|---|---|
+| a shebang | `#!/usr/bin/env bash` |
+| a shellcheck directive | `# shellcheck source=bin/lib.sh` |
+| a lint exception with its reason | `// eslint-disable-next-line no-console -- the command prints` |
+| a Makefile target's help | `test: ## Run every test` |
+| the `syntax` line that opens a Dockerfile | `# syntax=docker/dockerfile:1` |
+| a Python script's `# /// script` block | `# dependencies = ["pyyaml"]` between `# /// script` and `# ///` |
 
-Treat a bulk rename as a comment hazard. A find-and-replace across a file rewrites prose
-as happily as identifiers; one such pass had left 156 occurrences of a domain field name
-scattered through a generic utility's javadoc, describing parameters that had never had
-that name.
+The list is fixed, and the last two are kept only where their tool reads them. `# syntax=` comes before the first
+instruction, blank line and ordinary comment, with nothing after its value. The script block is closed, there is
+one, and it holds TOML with no other top-level names than `requires-python`, `dependencies` and `tool`. A comment
+inside the block is refused.
 
-Names are documentation and rot the same way. A fixture called `invalidCourse` that
-returns a perfectly valid full course sends every reader looking for the invalidity.
+`// SAFETY:` is not on it: the reason goes in the name of the function that holds the
+`unsafe` block, or an ADR. A lint exception without a reason is refused, `shellcheck disable` included. In Rust
+the exception is an attribute: `#[expect(lint, reason = "...")]`.
 
-`@ApiResponse`, `@Schema` and the like are documentation that ships to another codebase.
-Check the codes against the handler that actually produces them.
+## Where a reason goes
 
-A `FIXME` is a decision someone deferred. Either carry it out or record why it still
-stands — reviewing comments and leaving the `FIXME` untouched is how it survives another
-year. When you do act on one, delete it in the same change; a `FIXME` describing work
-already done is worse than one describing work outstanding.
+- **A name.** `isAskable(title)` needs no note on what the condition is for.
+- **A test.** `shouldNotBuildIfSeatsIsNull` states a rule and fails when it stops holding.
+- **Text the tool prints.** A rule's `.because(...)`, an assertion's `.as(...)`, an error message.
+- **An ADR**, for a decision someone could reverse without knowing why.
+- **The ticket's *Notes***, for the rest. A limit you chose goes there or in an ADR's *Consequences*: what it
+  cannot do, then what would make it worth closing. `/project-retro debt` collects those.
 
-A `deferred:` comment is the other case: not work outstanding but a limit someone chose to
-live with. It names the ceiling and what would justify closing it — `// deferred: <what it
-cannot do> — <what would make it worth fixing>` — and `/project-retro debt` collects those across code,
-ADR *Consequences* and ticket *Notes*. Write the trigger even when it is "when a second
-caller exists"; a marker without one is how a decision becomes an accident. Nothing under
-`src/test` carries one: tests hold no comments, and a limit of the code is not a property
-of the test that covers it.
+Names rot too. A fixture called `invalidCourse` that returns a valid course sends every reader looking for
+the invalidity.
+
+A `TODO` or a `FIXME` is work: do it, or open a ticket.
+
+## Clearing a file
+
+A file you change ends up with no comment at all, old ones included. Before you delete one, ask whether its
+reason is written anywhere else. If not, move it first.
+
+Some comments are text a program reads. Python's `__doc__` can be a script's `--help`, and with clap a `///`
+is. Move that text to an argument or an attribute, and compare the output before and after.
+
+`@ApiResponse`, `@Schema` and the like are code. They ship to another codebase, so check their codes
+against the handler that produces them.
+
+## What holds it
+
+- This plugin's hook refuses an Edit or Write that adds a comment. It lets an edit through beside old ones,
+  and asks you to clear the file. An empty `.claude/allow-comments` turns the hook off in a project.
+- `${CLAUDE_PLUGIN_ROOT}/scripts/check-comments.py` fails when a file changed since the merge base with
+  `main` holds a comment. `--files <file>...` lists the comments of any file. A project keeps a copy in
+  `scripts/` and runs it in `make ci`, as CI has no plugin installed; its checkout needs the full history.
+- Neither sees a comment inside a heredoc, a YAML block scalar or a `<script>` element. The rule holds
+  there too. The hook does not see what a shell command writes; the check does.
+- Files marked `linguist-generated` in `.gitattributes` are left out of the check, not of
+  the hook: change what generates them.

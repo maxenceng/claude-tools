@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""Every GitHub operation the ticket loop needs, in one place.
-
-A ticket is a GitHub issue named by its number: labels carry its status, context and type, its
-body carries the `##` sections, and a closing keyword in the merged pull request makes it done.
-Every /ticket step, /ea, /wayfinder and /project-retro debt reaches GitHub through this script and nowhere else,
-so the readability rules, the single-edit status move and the stale-write refusal exist once.
-
-Standard library only; it shells out to `gh`. Output is JSON on stdout. A refusal writes its
-reason to stderr and exits 1; an unreachable GitHub exits 3, so /project-retro debt can tell "skipped" from
-"refused". Nothing is cached and nothing is written when a verb refuses.
-"""
 import argparse
 import json
 import os
@@ -21,8 +10,6 @@ STATUSES = ("draft", "todo", "in-progress", "in-review")
 TYPES = ("feature", "fix", "chore", "spike", "map", "decision")
 NOT_COMPLETED = ("NOT_PLANNED", "DUPLICATE")
 ISSUE_FIELDS = "number,title,body,labels,state,stateReason,updatedAt,url"
-# deferred: a list stops at this many issues or labels, with no paging past it, so a larger
-# repository loses the rest silently — page with gh api once a project nears it
 LIST_LIMIT = "1000"
 HEADING = re.compile(r"^## (.+?)\s*$")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -70,7 +57,6 @@ def git(*args):
 
 
 def push_branch():
-    """Push the checked-out branch, so gh pr create has a head; never the default branch, which takes no direct push."""
     try:
         branch = git("symbolic-ref", "--quiet", "--short", "HEAD").strip()
     except Refusal:
@@ -88,12 +74,10 @@ def gh_json(*args):
 
 
 def gh_api_list(path):
-    """Every page of a REST list; without --paginate the API stops at its first 30 rows."""
     return [row for page in gh_json("api", "--paginate", "--slurp", path) for row in page]
 
 
 def split_sections(body):
-    """Return (preamble, [(name, raw)]); every section keeps its own text byte for byte."""
     preamble, sections, fence = [], [], None
     for line in body.splitlines(keepends=True):
         marker = FENCE.match(line)
@@ -207,7 +191,6 @@ CONTEXT_ROW = re.compile(r"^\|\s*`([a-z][a-z0-9-]*)`\s*\|")
 
 
 def named_contexts():
-    """The first table under `## Contexts` in docs/context-map.md; later tables are not contexts."""
     try:
         with open(CONTEXT_MAP, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
@@ -310,7 +293,6 @@ NO_DESIGN = "n/a"
 
 
 def touches_frontend(ticket):
-    """Refine writes n/a as the Design direction of a ticket that leaves the frontend alone, so any other analysed one says it does."""
     direction = ticket["sections"].get("Design direction", "").strip()
     return "frontend/" in ticket["body"] or (is_analysed(ticket, "Design direction") and direction.lower() != NO_DESIGN)
 
@@ -388,7 +370,6 @@ query($owner: String!, $repo: String!, $n: Int!) {
 }"""
 
 
-# The human and the agent write from the same GitHub account, so only a mark tells an answer from a comment.
 ANSWER_MARK = "<!-- ticket-tracker answers %s -->"
 ANSWERS = re.compile(r"<!-- ticket-tracker answers (\d+) -->")
 
@@ -432,7 +413,6 @@ def pr_reply(number, comment_id, body_file):
 
 
 def pr_comment(number, answers, body_file):
-    """Answer top-level comments and review summaries, which GitHub gives no thread to reply in."""
     with open(body_file, encoding="utf-8") as handle:
         body = handle.read().strip()
     if not body:
@@ -455,14 +435,12 @@ NOTHING_OPEN = re.compile(r"^\W*(?:nothing|none|n/a)\W*$", re.IGNORECASE)
 
 
 def open_items(body):
-    """A pull request's Open section without the footer that follows it, or "" when it says nothing is open."""
     text = dict((name, section_text(raw)) for name, raw in split_sections(body)[1]).get("Open", "")
     text = "\n".join(line for line in text.splitlines() if not FOOTER_LINE.match(line)).strip()
     return "" if NOTHING_OPEN.match(text) else text
 
 
 def inbox():
-    """What waits on a human: open pull requests, and tickets merged without /ticket done."""
     pulls = []
     for pr in sorted(gh_json("pr", "list", "--state", "open", "--json", "number,title,url,isDraft", "--limit", "50"),
                      key=lambda row: row["number"]):
@@ -484,7 +462,6 @@ PLUGIN_REPOSITORY = "maxenceng/claude-tools"
 
 
 def plugin_issue(title, body_file):
-    """The one write outside the project: a fault in this plugin, reported to the plugin's own repository."""
     with open(body_file, encoding="utf-8") as handle:
         body = handle.read().strip()
     if not body:
@@ -696,8 +673,6 @@ def replace_sections(body, replacements, dropped=frozenset()):
     return result
 
 
-# deferred: read-then-write, since gh issue edit has no conditional write, so an edit landing
-# between this check and the write is lost — close it if a second writer ever works one repository
 def refuse_if_moved(ticket, expected_at):
     if ticket["updatedAt"] != expected_at:
         raise Refusal("#%d changed since it was read (updatedAt %s, read at %s); read it again before writing"
@@ -713,19 +688,16 @@ def write_sections(number, expected_at, replacements):
 
 REFERENCE = re.compile(r"\b(refs|close[sd]?|fix(e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)(?!\d)", re.IGNORECASE)
 ATTRIBUTION = "\U0001F916"
-"""The closing lines at the end: the closing keywords, then any attribution line the harness signs a body with."""
 TRAILING_REFERENCES = re.compile(r"(?:\s*^[ \t]*%s[ \t]*$)+(?:\s*^[ \t]*%s[^\n]*$)*\s*\Z" % (REFERENCE.pattern, ATTRIBUTION),
                                  re.IGNORECASE | re.MULTILINE)
 REFERENCE_LINE = re.compile(r"^[ \t]*%s[ \t]*$" % REFERENCE.pattern, re.IGNORECASE)
 
 
 def without_reference_lines(text):
-    """A closing keyword belongs at the end of the body, so a line of one written into a section is left to that end."""
     return "\n".join(line for line in text.splitlines() if not REFERENCE_LINE.match(line))
 
 
 def once_each(trailing):
-    """The closing lines at the end, each kept once, in the order they first appear; an attribution after them, apart."""
     lines = list(dict.fromkeys(line.strip() for line in trailing.splitlines() if line.strip()))
     signed = [line for line in lines if line.startswith(ATTRIBUTION)]
     keywords = "\n".join(line for line in lines if not line.startswith(ATTRIBUTION))
@@ -737,7 +709,6 @@ def references(body):
 
 
 def write_pr_sections(number, expected_at, replacements):
-    """A null drops its section. The closing lines at the end stay at the end, outside any section."""
     pr = gh_json("pr", "view", str(number), "--json", "body,updatedAt")
     if pr["updatedAt"] != expected_at:
         raise Refusal("pull request #%s changed since it was read (updatedAt %s, read at %s); read it again before"
@@ -769,7 +740,7 @@ def read_sections_from_stdin(dropping=False):
 
 
 def parser():
-    top = argparse.ArgumentParser(prog="ticket-tracker", description=__doc__.split("\n")[0])
+    top = argparse.ArgumentParser(prog="ticket-tracker", description="Every GitHub operation the ticket loop needs, in one place.")
     verbs = top.add_subparsers(dest="verb", required=True)
     verb = verbs.add_parser("show", help="read one ticket")
     verb.add_argument("number")

@@ -21,33 +21,13 @@ Name tests after the behaviour, in camelCase:
 
 `testEnroll2` tells a future reader nothing about what broke.
 
-## No comments under `src/test`
+## When a test seems to need explaining
 
-Write no comment anywhere in `src/test/java` — no javadoc on a class or a method, no `//`
-above an assertion, no header explaining what a fixture is for. The name is the
-explanation, which is why the naming above is a rule and not a preference:
-`shouldNotBuildIfSeatsIsNull` has already said everything a javadoc would repeat.
-
-A comment there is worse than redundant. It is a second description of the behaviour that
-nothing keeps in step — no compiler checks it and no assertion fails when it goes stale —
-so it rots while the test stays green, and the next reader is misled by the half that
-still looks authoritative.
-
-`make test-comment-check` enforces this, so do not expect to argue with it in review. It
-reads source, because comments do not survive into bytecode and ArchUnit cannot see them.
-
-If a test seems to need explaining, that is a signal about the test. Rename it, or split
-it into two that each assert one thing. Where the reasoning is genuinely worth keeping, it
-has two homes that a comment does not: the assertion's `.as(...)` description, which is
-printed when the test fails and so is read exactly when it matters, and the ADR or ticket
-that decided the behaviour.
-
-**One exemption: a file that holds architecture rules** — `@AnalyzeClasses` for ArchUnit,
-`ApplicationModules` for Spring Modulith. Its rules are declarative fields rather than
-named methods, so there is no name for the reasoning to live in, and moving it out would
-separate the rules from their justification. ADR 0007. This exemption is not a precedent
-for "my test is special": every other test under `src/test/java` is scanned, and the check
-fails if it ever finds nothing left to scan.
+`shouldNotBuildIfSeatsIsNull` has already said everything a comment would repeat, and a test carries
+none (`comments.md`). If a test seems to need one, that is a signal about the test. Rename it, or split
+it into two that each assert one thing. A reason worth keeping goes in the assertion's `.as(...)`, which is
+printed when the test fails, or in the ADR or ticket that decided the behaviour. An architecture rule
+states its reason in `.because(...)`.
 
 ## Fixtures
 
@@ -111,20 +91,19 @@ after the raw value.
 
 ## Assertions
 
-AssertJ only. Three forms cover nearly everything:
+AssertJ only. Three forms cover nearly everything, in this order: a value comparison, recursive so that
+nested value objects compare by content; a failure, by `isExactlyInstanceOf`, with the message only where it
+tells cases apart; and a construction that succeeds, as a method reference:
 
 ```java
-// Value comparison — recursive, so nested value objects compare by content
 assertThat(courses.findById(courseId()))
         .usingRecursiveComparison()
         .isEqualTo(course());
 
-// Failure — isExactlyInstanceOf; the message only where it tells cases apart
 assertThatThrownBy(() -> courseBuilder().seats(null).build())
         .isExactlyInstanceOf(MissingMandatoryValueException.class)
         .hasMessageContaining("seats");
 
-// Construction succeeds — a method reference reads best
 assertThatCode(CourseFixture::course).doesNotThrowAnyException();
 ```
 

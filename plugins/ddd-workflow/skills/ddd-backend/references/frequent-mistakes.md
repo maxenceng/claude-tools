@@ -91,7 +91,6 @@ asked for, and the review discards the work. A member with no modifier in a clas
 package-private. Only an interface member is implicitly public. Before scoping the
 change, list the members that really are public and confirm the ask against that list.
 
-Documenting an intention rather than the code. A comment that states a rule the code
+Documenting an intention rather than the code. A name or an ADR that states a rule the code
 does not enforce is worse than silence: it is believed, and it stops the reader from
-checking. If the invariant is real, enforce it; if it is not enforced yet, say exactly
-where it is and is not.
+checking. If the invariant is real, enforce it; if it is not enforced yet, say so in the ticket.

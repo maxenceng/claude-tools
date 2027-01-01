@@ -11,13 +11,8 @@ warning cannot fail CI. Generated code (`src/api/generated/`) is ignored.
 The review of the first worked example asked for Vercel's ESLint recommendations. Those were
 `@vercel/style-guide`, which Vercel archived in February 2025; it only ever shipped
 `.eslintrc` configs, which ESLint 9 no longer reads by default. So the config rebuilds its
-rules by hand on maintained plugins, and says so in its header:
-
-```js
-// eslint.config.js
-// Vercel's style guide is archived and .eslintrc-only, so its rules are rebuilt here on
-// maintained plugins — at `error`, because a rule that only warns is one nobody follows.
-```
+rules by hand on maintained plugins, every one at `error`, because a rule that only warns is one
+nobody follows.
 
 **The base presets:** `@eslint/js` recommended; typescript-eslint `strictTypeChecked` and
 `stylisticTypeChecked` (type-aware, through `projectService`); eslint-plugin-react
@@ -51,12 +46,13 @@ it (below).
 
 ## The review, as rules
 
-Three comments in the review became three rules, scoped by file; three more came later:
+Three comments in the review became three rules, scoped by file; three more came later. One of the first,
+no comment inside JSX, is now the comment check's:
 
 | Rule | Fails on | Applies to |
 |---|---|---|
 | `local/no-literal-copy` | a string a person reads, written as a literal | everything but tests |
-| `local/no-jsx-comments` | a comment anywhere inside JSX, or an empty `{}` | everything |
+| `local/no-empty-jsx-expression` | an empty `{}` left in JSX | everything |
 | `no-restricted-syntax` + `no-restricted-imports` | `className` or `style` on an HTML element; any `.css`/`.scss`/`.sass`/`.less` import | everything but `src/design-system/`, and `main.tsx` for imports |
 
 ```js
@@ -73,8 +69,7 @@ prop would pass it, which is why no primitive declares one (`design-system.md`).
 A fourth came later, from "Magic string, what does this mean?" about a slug's character
 class written inline in a `.replace`. A pattern is no easier to read than a string, so it is
 named the same way: a regular expression literal is only ever the initialiser of a
-module-level `const` whose name says what it matches (`NOT_IN_SLUG`, `TABLE_ROW`), with a doc
-comment when the name cannot say it all.
+module-level `const` whose name says what it matches (`NOT_IN_SLUG`, `TABLE_ROW`).
 
 ```js
 // eslint.config.js
@@ -138,24 +133,21 @@ stays a convention: name the condition (`errors.md`, `queries.md`).
 The two `local/*` rules are in `eslint/rules/`, registered by `eslint/plugin.js`, each with a
 RuleTester test beside it that vitest runs with the rest of the suite.
 
-**`local/no-jsx-comments`** walks every comment in the file and reports one whose position
-is inside a `JSXElement` or `JSXFragment` — `{/* … */}`, a trailing `//` in an expression, a
-comment between attributes or inside an attribute's callback. An ESLint directive is not a
-comment for this rule: `{/* eslint-disable-next-line rule -- why */}` is the escape hatch,
-and `require-description` makes it explain itself. An empty `{}` gets its own message.
+**`local/no-empty-jsx-expression`** reports the `{}` that is left once a comment is deleted from JSX. A
+directive inside the braces is not empty: `{/* eslint-disable-next-line rule -- why */}` is the escape
+hatch, and `require-description` makes it explain itself. Comments are not this rule's job:
+`make comment-check` finds them in every changed file.
 
 **`local/no-literal-copy`** finds string literals where copy goes, through the forms copy
 hides in:
 
 ```js
 // eslint/rules/copy-literals.js
-/**
- * The string literals an expression can evaluate to, through the forms copy hides in:
- * `a ? 'x' : t('y')`, `detail ?? 'x'`, `'x' as string`, `` `x ${n}` `` and `'x' + n`.
- * A call is never entered, so `t('popularity.heading')` is a key, not copy.
- */
 export function copyLiterals(node) {
 ```
+
+Those are `a ? 'x' : t('y')`, `detail ?? 'x'`, `'x' as string`, `` `x ${n}` `` and `'x' + n`. A call is
+never entered, so `t('popularity.heading')` is a key, not copy.
 
 It looks in three places:
 
@@ -170,7 +162,6 @@ It looks in three places:
 
 ```js
 // eslint/rules/no-literal-copy.js
-    /** Whether the prop this value is passed to is declared as free text: `string`, `ReactNode`, or a union holding one. */
     function takesFreeText(expression) {
       if (!checker) return false
       const type = checker.getContextualType(services.esTreeNodeToTSNodeMap.get(expression))

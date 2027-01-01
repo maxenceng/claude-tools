@@ -32,6 +32,6 @@ numbers, and `docs/endpoints/` is exempt.
 ## Consequences
 
 - A pointer to an open ticket from code, such as "the type #42 will share", is no longer allowed. A
-  deliberate limit says what closes it in a `deferred:` comment instead.
+  deliberate limit says what closes it in an ADR's *Consequences* instead (ADR 0022).
 - The check cannot tell an issue number in a Java string from one in a comment; none is allowed in
   either.

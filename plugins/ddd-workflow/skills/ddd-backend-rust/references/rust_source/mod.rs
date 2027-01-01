@@ -1,9 +1,6 @@
-//! Reading Rust source, for the tests that check it. What cannot be read is an error, never skipped.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The `.rs` files under `dir`, without what is hidden, Cargo's `target` and `node_modules`.
 pub fn rust_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let cannot = |err: std::io::Error| format!("{} cannot be read: {err}", dir.display());
     let mut files = Vec::new();
@@ -30,8 +27,6 @@ pub fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|err| format!("{} cannot be read: {err}", path.display()))
 }
 
-/// The words and punctuation of Rust source, `::` as one. Comments are gone, and a string literal is
-/// one token that begins with `"`, so nothing inside it is taken for code.
 pub fn tokens(source: &str) -> Vec<String> {
     let chars: Vec<char> = source.chars().collect();
     let is = |at: usize, wanted: char| chars.get(at) == Some(&wanted);
@@ -41,7 +36,6 @@ pub fn tokens(source: &str) -> Vec<String> {
             .is_some_and(|c| c.is_alphanumeric() || *c == '_')
     };
     let text = |from: usize, to: usize| chars[from..to.min(chars.len())].iter().collect::<String>();
-    // Where the first `end` that no backslash escapes is.
     let find = |mut at: usize, end: char| {
         while at < chars.len() && chars[at] != end {
             at += if chars[at] == '\\' { 2 } else { 1 };
@@ -71,7 +65,6 @@ pub fn tokens(source: &str) -> Vec<String> {
             at = find(at + 1, '"') + 1;
             tokens.push(text(start, at - 1));
         } else if is(at, '\'') {
-            // A lifetime is only its quote.
             let is_char = is(at + 1, '\\') || is(at + 2, '\'');
             at = if is_char {
                 find(at + 1, '\'') + 1
@@ -85,7 +78,6 @@ pub fn tokens(source: &str) -> Vec<String> {
             let word = text(start, at);
             let hashes = chars[at..].iter().take_while(|c| **c == '#').count();
             if matches!(word.as_str(), "r" | "br" | "cr") && is(at + hashes, '"') {
-                // A raw string ends at a quote followed by as many hashes as it began with.
                 let open = at + hashes;
                 let closes =
                     |at: &usize| is(*at, '"') && (1..=hashes).all(|hash| is(at + hash, '#'));
@@ -93,7 +85,6 @@ pub fn tokens(source: &str) -> Vec<String> {
                 tokens.push(text(open, end));
                 at = end + 1 + hashes;
             } else if word == "r" && hashes == 1 {
-                // A raw identifier: the name follows the `r#`.
                 at += 1;
             } else {
                 tokens.push(word);

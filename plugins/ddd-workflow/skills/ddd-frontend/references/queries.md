@@ -65,18 +65,12 @@ context's factory — that is a cross-context import, and `architecture.test.ts`
 
 ```ts
 // src/training/queries.ts
-/** A network failure is retried once, silently, before the screen offers Retry. */
 export const NETWORK_RETRIES = 1
 ...
-/** Whether a title is worth asking about; a blank one is not sent at all. */
 export function isAskable(title: string): boolean {
   return title.trim() !== ''
 }
 
-/**
- * Retries only a request nobody answered. When the server answered, the
- * answer stands and the screen offers Retry instead.
- */
 export function retriesOnlyUnansweredRequests(failureCount: number, error: Error): boolean {
   return !isAnswered(error) && failureCount < NETWORK_RETRIES
 }
@@ -101,9 +95,10 @@ Each choice here is a convention:
   is, every component would re-decide what a failure looks like. `unwrap` turns it into data
   or an `ApiError` (see `errors.md`), so `isError` means the same thing everywhere.
 - **Conditions are named.** `enabled: title.trim() !== ''` says what it computes, not why;
-  `enabled: isAskable(title)` says why, and the reason sits in its TSDoc. The same goes
+  `enabled: isAskable(title)` says why. The same goes
   for `retry`: an inline `(failures, error) => …` lambda with a bare `1` in it becomes
-  `retriesOnlyUnansweredRequests` and `NETWORK_RETRIES`. Both are exported so
+  `retriesOnlyUnansweredRequests` and `NETWORK_RETRIES`: once, silently, and never a request the server
+  answered. Both are exported so
   `queries.test.ts` can test them directly, on blank and padded titles and on an
   `ApiError` against a `TypeError` — cheaper and sharper than driving them through a
   rendered screen.

@@ -146,7 +146,8 @@ no framework.
   deleted through it.** An empty string or `..` turns the join into the parent folder.
 - Clone an `Arc` to share a service, never an aggregate to please the borrow checker.
 - `tokio::sync::Mutex` when the guard lives across an `.await`.
-- Comments follow `ddd-backend` § *Comments*.
+- Write no comment, `///`, `//!` and `// SAFETY:` included:
+  `${CLAUDE_PLUGIN_ROOT}/skills/ddd-backend/references/comments.md`.
 
 ## Verifying
 

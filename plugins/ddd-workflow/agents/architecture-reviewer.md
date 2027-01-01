@@ -58,7 +58,7 @@ time, or implement another's port, `docs/context-map.md` must say so in the same
 change. A context's first code is where this slips. The map still describes the context
 as standalone, and the next person plans against a boundary that no longer exists.
 
-**Rules asserted but not enforced.** A javadoc claiming an invariant the constructor
+**Rules asserted but not enforced.** A name or an ADR claiming an invariant the constructor
 never checks is a modelling finding, not a documentation nit — it is how a model comes
 to be trusted for something it does not do. Say which path can violate it.
 

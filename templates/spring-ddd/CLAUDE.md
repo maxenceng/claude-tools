@@ -96,17 +96,14 @@ Settled. Act on these rather than asking.
 - Re-check an acceptance criterion against the pushed commit, never against an earlier run.
 - A review finding with one obvious fix and no design choice gets fixed in the same pass,
   not reported and left. Only a finding that forks the design waits to be raised.
-- Nothing under `src/test/` carries a comment — no javadoc, no `//`. The test name is the
-  explanation; why the behaviour is what it is belongs in the assertion's `.as(...)`, the
-  ADR or the ticket. `make test-comment-check` enforces it. The one exemption is a file
-  holding architecture rules, whose rules are fields rather than named methods — ADR 0007.
-- A comment in a config file records the choice, never what the tool does, and fits in two
-  lines. `make config-check` enforces the length; the rest is judgement.
-- A limit deliberately chosen carries a `// deferred:` comment naming the ceiling *and* what
-  would make it worth closing — `// deferred: <what it cannot do> — <what triggers closing it>`.
-  Ceiling first, trigger second; a marker with no trigger never gets revisited. `/project-retro debt`
-  collects these alongside ADR *Consequences* and ticket *Notes*. A limit nobody chose is not
-  debt, it is an oversight — raise it instead.
+- Code and config carry no comments, javadoc and docstrings included. A reason goes in a name, a
+  test, a rule's `.because(...)`, an ADR or the ticket. Only what a tool reads stays: a shebang, a
+  `shellcheck` directive, a lint exception with its reason, Makefile `## ` help, the `# syntax=`
+  line that opens a Dockerfile, and a Python `# /// script` block. A file you change ends up
+  with none. `make comment-check` enforces it — ADR 0022.
+- A limit deliberately chosen is written in the ticket's *Notes* or an ADR's *Consequences*: what it
+  cannot do, then what would make it worth closing. `/project-retro debt` collects these. A limit
+  nobody chose is not debt, it is an oversight — raise it instead.
 - A new rule, check or guard is not done until it has been watched to fail on the case it
   exists for. A rule nobody has seen fail is a rule nobody has tested — and one that reads
   as protection while giving none is worse than no rule, because the next reader stops looking.

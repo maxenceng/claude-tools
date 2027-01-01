@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Create a project from the spring-ddd archetype.
-#
-# Generation resolves the archetype from ~/.m2, so this works from any directory and does
-# not need the claude-tools clone. Symlink it onto your PATH:
-#
-#   ln -s "$PWD/scripts/new-ddd-project.sh" ~/.local/bin/new-ddd-project
-#
-# Usage: new-ddd-project <groupId> <artifactId> [package]
-#   new-ddd-project com.acme billing
-#   new-ddd-project com.acme billing-service com.acme.billing
 set -euo pipefail
 
 ARCHETYPE_GROUP="dev.maxenceng"
@@ -42,8 +32,6 @@ VERSION="0.1.0-SNAPSHOT"
 
 command -v mvn >/dev/null || die "mvn is not on PATH"
 
-# Generating inside a Maven project succeeds but buries the new project in it, which is
-# never what anyone wants.
 [[ -f pom.xml ]] && die "refusing to generate inside a Maven project ($(pwd)/pom.xml exists). Run this from an empty or unrelated directory."
 
 [[ -e "$ARTIFACT_ID" ]] && die "'$ARTIFACT_ID' already exists here"
@@ -74,7 +62,7 @@ created ./$ARTIFACT_ID
 
 next:
   cd $ARTIFACT_ID
-  git init
+  git init -b main && git add -A && git commit -m "Generated project"
   make doctor      # toolchain
   make fe-install  # frontend dependencies, once
   make verify      # everything CI runs, backend and frontend

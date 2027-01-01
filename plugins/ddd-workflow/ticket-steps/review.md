@@ -107,7 +107,7 @@ reach GitHub.
    Check a finding against the code before acting on it. A reviewer reads the diff and not
    always the file the diff lands in, so it will name a cause confidently and get it
    wrong, and a fix aimed at the wrong cause is worse than the defect, which at least sat
-   still. Where a finding contradicts a javadoc or an ADR that argued the opposite on
+   still. Where a finding contradicts an ADR or a ticket's decision that argued the opposite on
    purpose, that contradiction is itself the finding — settle it in favour of the recorded
    decision, or say in the PR why the decision no longer holds.
 
