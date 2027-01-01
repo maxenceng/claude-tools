@@ -9,6 +9,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+if [[ "${1:-}" != "--tests-only" ]]; then
 python3 - "$ROOT" <<'PY'
 import json, os, re, sys, yaml
 
@@ -302,6 +303,7 @@ if errors:
     sys.exit(1)
 print("\nall plugins are well formed")
 PY
+fi
 
 # The tests of what the plugins ship as code. They run here so that CI's plugin job and a local
 # run of this script are the same command.
