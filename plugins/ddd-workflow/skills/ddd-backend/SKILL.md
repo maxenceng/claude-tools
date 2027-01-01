@@ -141,9 +141,8 @@ exception's type, and its message only where that tells two cases apart.
 
 ## Comments
 
-Comment the decision, not the mechanics, in two lines at most, and cite the ADR where one carries
-the reasoning. A `deferred:` comment names a limit someone chose and what would justify closing it.
-`references/comments.md` has the examples.
+Write none, javadoc included. A reason goes in a name, a test, a `.because(...)`, an ADR or the ticket.
+`references/comments.md` has the rule and the few lines a tool reads that stay.
 
 ## Frequent mistakes
 

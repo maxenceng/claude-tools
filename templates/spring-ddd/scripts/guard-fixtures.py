@@ -1,22 +1,7 @@
 #!/usr/bin/env python3
-"""Fail if a scripts/check-* guard has no fixture proven to trip it.
-
-A guard is written against the failure it exists for, watched to fail once, and then
-never made to fail again. A glob that stops matching, a branch that stops being reached or
-a message that drifts all leave it green while it checks nothing -- ADR 0015.
-
-This is a check on the checks: it globs scripts/check-*, and for each one either runs it
-against the fixture tree registered for it below and asserts the exit code *and* message of
-the branch it targets, or -- for a guard whose failure case is a running application --
-checks that what proves it is still in the tree. A guard with several branches worth proving
-lists one fixture tree per branch. A `scripts/check-*` with neither is the
-defect this file exists to catch.
-
-A guard runs with its working directory *and* CHECK_ROOT set to the fixture tree: some
-glob from the working directory, the rest anchor to the repo through CHECK_ROOT's default.
-"""
 import glob
 import os
+import shutil
 import subprocess
 import sys
 
@@ -36,6 +21,25 @@ def surefire_report_with_a_skip(fixture_dir):
         )
 
 
+def repository_with_a_comment_in_a_changed_file(fixture_dir):
+    repository_without_main(fixture_dir)
+    run_git(fixture_dir, "branch", "main")
+    with open(os.path.join(fixture_dir, "Thing.java"), "w", encoding="utf-8") as handle:
+        handle.write("class Thing {\n  // why\n}\n")
+
+
+def repository_without_main(fixture_dir):
+    shutil.rmtree(fixture_dir, ignore_errors=True)
+    os.makedirs(fixture_dir)
+    run_git(fixture_dir, "init", "-q", "-b", "work")
+    run_git(fixture_dir, "commit", "-q", "--allow-empty", "-m", "first")
+
+
+def run_git(directory, *arguments):
+    identity = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "-C", directory, *identity, *arguments], check=True, capture_output=True)
+
+
 class FixtureTree:
     def __init__(self, directory, message, synthesize=None):
         self.directory = os.path.join(FIXTURES, directory)
@@ -44,12 +48,6 @@ class FixtureTree:
 
 
 class ProvenByItsOwnBoot:
-    """A guard whose failure case is a running application, so no fixture directory trips it.
-
-    What proves it is named here and checked to still be there. A stored sentence nothing
-    reads is the hand-kept list this file exists to remove, one level up.
-    """
-
     def __init__(self, reason, requires):
         self.reason = reason
         self.requires = requires
@@ -86,10 +84,16 @@ REGISTRY = {
             "0003-unknown-word.md: its status opens with none of",
         ),
     ],
-    "check-config-comments.py": [
+    "check-comments.py": [
         FixtureTree(
-            "config-comments",
-            "2 comment(s) over the limit",
+            "comments/target/changed",
+            "Thing.java:2: comment: // why",
+            synthesize=repository_with_a_comment_in_a_changed_file,
+        ),
+        FixtureTree(
+            "comments/target/no-main",
+            "cannot tell which files changed",
+            synthesize=repository_without_main,
         ),
     ],
     "check-no-skipped-tests.py": [
@@ -103,12 +107,6 @@ REGISTRY = {
         FixtureTree(
             "round-trip-tests",
             "reads back a write without entityManager.clear()",
-        ),
-    ],
-    "check-test-comments.py": [
-        FixtureTree(
-            "test-comments",
-            "ThingTest.java:7: comment in a test",
         ),
     ],
     "check-ticket-references.py": [

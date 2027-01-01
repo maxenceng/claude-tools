@@ -1,8 +1,3 @@
-//! Which module of this crate may use which. It reads the source, so a rule holds where visibility
-//! cannot: inside one crate, every module sees what is `pub(crate)` (dev-dependency: tempfile).
-//!
-//! A check that finds nothing to read, or cannot read a file, reports that as a problem.
-
 mod rust_source;
 
 use std::collections::BTreeMap;
@@ -10,24 +5,17 @@ use std::path::{Path, PathBuf};
 
 use rust_source::{read, rust_files, tokens};
 
-/// Each context, a module directly under `src/`, with the other contexts it may use.
 const CONTEXTS: &[(&str, &[&str])] = &[("training", &["catalog"]), ("catalog", &[])];
-/// Modules every context may use, and which use no context.
 const SHARED: &[&str] = &["error"];
-/// The modules that wire the contexts together, so they may use all of them.
 const COMPOSITION: &[&str] = &["lib", "main", "bin"];
-/// What no other context names, even one that may use the context.
 const CLOSED: [&str; 4] = [
     "domain",
     "application",
     "infrastructure::primary",
     "infrastructure::secondary",
 ];
-/// What a `domain` module never names: every framework, serialisation and database crate in use.
-/// Leave it empty only when no context has a `domain` module.
 const FORBIDDEN_IN_DOMAIN: &[&str] = &["serde", "sqlx", "axum"];
 
-/// The `.rs` files of each module directly under `src`: `x.rs`, the folder `x/`, or both.
 fn modules(src: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, String> {
     let mut modules: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     for file in rust_files(src)? {
@@ -42,17 +30,14 @@ fn modules(src: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, String> {
     Ok(modules)
 }
 
-/// Every path of the source, a group written out: `a::{b, c::d as e}` is `a::b` and `a::c::d as`.
 fn paths(tokens: &[String]) -> Vec<Vec<&str>> {
     let mut paths = Vec::new();
-    // One entry for each open brace: the path before it, empty for a block.
     let mut groups: Vec<Vec<&str>> = Vec::new();
     let mut path: Vec<&str> = Vec::new();
     let mut previous = "";
     for token in tokens.iter().map(String::as_str) {
         let after_colons = previous == "::";
         if token == "{" {
-            // The first item starts from the path before the brace.
             groups.push(if after_colons {
                 path.clone()
             } else {
@@ -80,23 +65,18 @@ fn paths(tokens: &[String]) -> Vec<Vec<&str>> {
     paths
 }
 
-/// What follows `context` in a path that uses it: `x` for `crate::context::x` and `context::x`. A
-/// path of another crate, such as `std::context`, does not use it.
 fn within<'a>(path: &'a [&'a str], context: &'a str) -> Option<&'a [&'a str]> {
     let start = path
         .iter()
         .take_while(|part| matches!(**part, "crate" | "super"))
         .count();
     let rest = path[start..].strip_prefix(&[context])?;
-    // Alone, the name is a variable or the like.
     if start == 0 && matches!(rest.first(), None | Some(&"as")) {
         return None;
     }
     Some(rest.strip_prefix(&["self"]).unwrap_or(rest))
 }
 
-/// Whether the use of a context, given what follows its name, keeps from view what it reaches: a
-/// rename, a `*`, or `infrastructure` itself, which has open and closed layers.
 fn is_hidden(after: &[&str]) -> bool {
     match after {
         ["infrastructure"] | ["infrastructure", "self", ..] => true,
@@ -104,7 +84,6 @@ fn is_hidden(after: &[&str]) -> bool {
     }
 }
 
-/// Every use of a context that `contexts` does not allow, and every module it does not list.
 fn boundary_problems(src: &Path, contexts: &[(&str, &[&str])], shared: &[&str]) -> Vec<String> {
     let modules = match modules(src) {
         Ok(modules) => modules,
@@ -179,7 +158,6 @@ fn boundary_problems(src: &Path, contexts: &[(&str, &[&str])], shared: &[&str]) 
     problems
 }
 
-/// Every `domain` module that names one of `forbidden`.
 fn domain_problems(src: &Path, forbidden: &[&str]) -> Vec<String> {
     let modules = match modules(src) {
         Ok(modules) => modules,
@@ -232,14 +210,12 @@ fn the_domain_names_no_framework() {
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
 }
 
-/// The checks themselves, on throwaway trees: `a` may use `b`, and `kernel` is shared.
 mod the_checks {
     use super::*;
     use std::fs;
 
     const TABLE: &[(&str, &[&str])] = &[("a", &["b"]), ("b", &[])];
 
-    /// The problems of a tree that passes, once `path` holds `text`.
     fn problems_with(path: &str, text: &str) -> Vec<String> {
         let root = tempfile::tempdir().expect("a temp dir");
         for (path, text) in [

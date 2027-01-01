@@ -1,9 +1,3 @@
-//! Rules on the source files of a Cargo project, one crate or a workspace: no file is too long, every
-//! file is part of the build, and no crate depends on `mockall`.
-//!
-//! Each check takes the project root and returns what is wrong; one that finds nothing to read, or
-//! cannot read a file, is itself wrong.
-
 mod rust_source;
 
 use std::collections::BTreeSet;
@@ -14,13 +8,9 @@ use rust_source::{read, rust_files, tokens};
 
 const MAX_LINES: usize = 1000;
 const BANNED_CRATE: &str = "mockall";
-/// Folders of a crate whose files are compiled without a `mod` line: by a macro, a build script, or
-/// a test that runs the compiler on them.
 const LOADED_WITHOUT_MOD: &[&str] = &[];
 
-/// Every `.rs` file of the project; the problem, when there is none.
 fn sources(root: &Path) -> Result<Vec<PathBuf>, String> {
-    // With no `..` left in it, a file is spelled the same whether listed or named by a `#[path]`.
     let root = fs::canonicalize(root)
         .map_err(|err| format!("{} cannot be read: {err}", root.display()))?;
     let files = rust_files(&root)?;
@@ -30,7 +20,6 @@ fn sources(root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-/// The files of more than [`MAX_LINES`] lines.
 fn long_files(root: &Path) -> Vec<String> {
     let check = |path: PathBuf| match read(&path) {
         Err(problem) => Some(problem),
@@ -49,8 +38,6 @@ fn long_files(root: &Path) -> Vec<String> {
     }
 }
 
-/// The files that no `mod` line reaches from a crate root, which the compiler drops without a word,
-/// their tests included.
 fn unbuilt_files(root: &Path) -> Vec<String> {
     let files = match sources(root) {
         Ok(files) => files,
@@ -58,7 +45,6 @@ fn unbuilt_files(root: &Path) -> Vec<String> {
     };
     let mut problems = Vec::new();
     let mut reached = BTreeSet::new();
-    // Each with whether its child modules are looked for beside it, as for `mod.rs`.
     let mut queue: Vec<(PathBuf, bool)> = Vec::new();
     for file in &files {
         if is_crate_root(file) {
@@ -88,7 +74,6 @@ fn unbuilt_files(root: &Path) -> Vec<String> {
     problems
 }
 
-/// `file` from the folder of its crate, the nearest one with a `Cargo.toml`.
 fn in_crate(file: &Path) -> &Path {
     let crate_dir = file
         .ancestors()
@@ -99,7 +84,6 @@ fn in_crate(file: &Path) -> &Path {
         .unwrap_or(file)
 }
 
-/// Whether Cargo builds `file` as a crate of its own, without being told to in the manifest.
 fn is_crate_root(file: &Path) -> bool {
     let parts: Vec<&str> = in_crate(file)
         .iter()
@@ -116,7 +100,6 @@ fn is_crate_root(file: &Path) -> bool {
     )
 }
 
-/// The files the `mod x;` lines of `file` load, each with whether it is read as a `mod.rs`.
 fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     let beside = file.parent().unwrap_or(Path::new(""));
     let own = if is_mod_rs {
@@ -127,10 +110,7 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     let tokens = tokens(text);
     let tokens: Vec<&str> = tokens.iter().map(String::as_str).collect();
     let mut found = Vec::new();
-    // One entry for each open brace: the folder of the inline module it opens, if it opens one.
     let mut braces: Vec<Option<PathBuf>> = Vec::new();
-    // The `path` attributes ahead of the next module, each with whether it always holds: one in a
-    // `cfg_attr` may not, so the usual places count beside it.
     let mut path_attributes: Vec<(&str, bool)> = Vec::new();
     let mut at = 0;
     while at < tokens.len() {
@@ -142,7 +122,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
             ["mod", name, end @ (";" | "{"), ..] => {
                 let inline = braces.iter().rev().flatten().next();
                 let folder = inline.unwrap_or(&own);
-                // A `#[path]` outside every inline module starts from the file's own folder.
                 let start = inline.map_or(beside, PathBuf::as_path);
                 let mut always = None;
                 for (path, holds) in path_attributes.drain(..) {
@@ -150,7 +129,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
                     if holds {
                         always = Some(path);
                     } else if *end == ";" && path.symlink_metadata().is_ok() {
-                        // Another platform's file may be absent here.
                         found.push((path, true));
                     }
                 }
@@ -159,7 +137,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
                 } else if let Some(path) = always {
                     found.push((path, true));
                 } else {
-                    // Neither is there when the crate does not compile, or a `cfg_attr` names the file.
                     let plain = (folder.join(format!("{name}.rs")), false);
                     let nested = (folder.join(name).join("mod.rs"), true);
                     let is_there = |(path, _): &(PathBuf, bool)| path.symlink_metadata().is_ok();
@@ -182,7 +159,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     found
 }
 
-/// `path` with its `.` and `..` resolved by name.
 fn normal(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
@@ -195,9 +171,6 @@ fn normal(path: &Path) -> PathBuf {
     out
 }
 
-/// The crates of the project that depend on [`BANNED_CRATE`] themselves, read from `Cargo.lock`: a
-/// package with no `source` is one of the project's, and its `dependencies` hold its renamed, dev,
-/// build and target-specific ones too. `--locked` builds keep the file current.
 fn mockall_users(root: &Path) -> Vec<String> {
     let lock = match read(&root.join("Cargo.lock")) {
         Ok(lock) => lock,
@@ -206,7 +179,6 @@ fn mockall_users(root: &Path) -> Vec<String> {
     let own: Vec<&str> = lock
         .split("[[package]]")
         .skip(1)
-        // The last one is followed by other tables, such as `[[patch.unused]]`.
         .map(|package| package.split("\n[").next().unwrap_or(package))
         .filter(|package| !package.contains("\nsource = "))
         .collect();
@@ -226,7 +198,6 @@ fn mockall_users(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The folder of the workspace this crate is in, or of the crate when it is in none.
 fn project_root() -> &'static Path {
     let own = Path::new(env!("CARGO_MANIFEST_DIR"));
     let is_workspace = |dir: &&Path| {
@@ -256,11 +227,9 @@ fn no_crate_depends_on_mockall() {
     assert_none(&mockall_users(project_root()));
 }
 
-/// The checks themselves, on throwaway projects.
 mod the_checks {
     use super::*;
 
-    /// A crate at the root and one in `crates/a`, holding these `(path, contents)` files.
     fn tree(files: &[(&str, &str)]) -> tempfile::TempDir {
         let root = tempfile::tempdir().expect("a temp dir");
         for (path, contents) in [("Cargo.toml", ""), ("crates/a/Cargo.toml", "")]
@@ -274,7 +243,6 @@ mod the_checks {
         root
     }
 
-    /// That the problems are one for each of `expected`, and contain it.
     fn assert_problems(problems: &[String], expected: &[&str]) {
         assert_eq!(problems.len(), expected.len(), "{problems:#?}");
         for (problem, expected) in problems.iter().zip(expected) {

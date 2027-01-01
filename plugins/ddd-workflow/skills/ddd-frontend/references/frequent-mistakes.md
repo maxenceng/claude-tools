@@ -11,7 +11,7 @@ Read before a self-review.
 - A test that mocks `api.GET` — it proves the mock, not the request or the error mapping.
 - A component that fetches and renders in one function past one screen — split the hook
   (or an `Outcome`-style child) from the presentation, as `CoursePopularity.tsx` does.
-- A comment inside JSX — the explanation goes in the component's TSDoc, above it.
+- A comment, in JSX or above the component — the explanation goes in a name, a test or an ADR.
 - A string literal shown to a user, including a fallback (`detail ?? 'Something went
   wrong'`) — it is copy, so it is a key.
 - A `className` on a raw element in a screen — compose primitives, and extend one when

@@ -18,8 +18,12 @@ const FORBIDDEN_IN_DOMAIN: &[&str] = &["serde", "sqlx", "axum"];
   contexts together, which are not checked.
 - **`CLOSED`** lists what no other context names, even one that may use the context: `domain`,
   `application`, `infrastructure::primary` and `infrastructure::secondary`.
+- A check that finds nothing to read, or cannot read a file, reports that as a problem.
 - **`FORBIDDEN_IN_DOMAIN`** lists every framework, serialisation and database crate the project uses.
   It applies to every `domain` file or folder, not to an inline `mod domain { }`, and fails when there is none.
+
+It reads the source because visibility cannot help inside one crate: every module sees what is
+`pub(crate)`. A rename, a `*` or `infrastructure` on its own fails too, as each hides what it reaches.
 
 It reads names, not types, so it takes a submodule that has another context's name for that context.
 Rename the submodule. It does not see what `lib.rs` re-exports from a context (`use crate::Item`), so

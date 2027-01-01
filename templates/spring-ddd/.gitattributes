@@ -1,2 +1,6 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+/mvnw linguist-generated
+/mvnw.cmd linguist-generated
+/docs/openapi.json linguist-generated
+/frontend/src/api/generated/** linguist-generated

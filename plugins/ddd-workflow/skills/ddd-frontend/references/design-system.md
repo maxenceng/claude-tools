@@ -94,13 +94,11 @@ export type Space = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
 export interface StackProps {
   children: ReactNode
-  /** Distance between children, from the spacing scale. */
   gap: Space
   direction?: 'vertical' | 'horizontal'
   align?: 'stretch' | 'start' | 'center' | 'baseline'
 }
 
-/** Lays its children out in a line, spaced by a token rather than by margins on each child. */
 export function Stack({ children, gap, direction = 'vertical', align = 'stretch' }: StackProps): JSX.Element {
   return (
     <div className={styles.stack} data-gap={gap} data-direction={direction} data-align={align}>
@@ -162,12 +160,6 @@ literal there, because the lint rule for that attribute only accepts a literal:
 
 ```tsx
 // src/design-system/Button.tsx
-/**
- * A button whose type is always explicit.
- *
- * `type` is narrowed to a literal in the JSX because react/button-has-type accepts only a
- * literal there, not a value passed through from a prop.
- */
 export function Button({ children, type, variant = 'primary', onClick }: ButtonProps): JSX.Element {
   return (
     <button

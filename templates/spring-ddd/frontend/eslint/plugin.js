@@ -1,11 +1,10 @@
-import noJsxComments from './rules/no-jsx-comments.js'
+import noEmptyJsxExpression from './rules/no-empty-jsx-expression.js'
 import noLiteralCopy from './rules/no-literal-copy.js'
 
-/** This project's own rules, for the conventions no published plugin expresses. */
 export default {
   meta: { name: 'local' },
   rules: {
-    'no-jsx-comments': noJsxComments,
+    'no-empty-jsx-expression': noEmptyJsxExpression,
     'no-literal-copy': noLiteralCopy,
   },
 }

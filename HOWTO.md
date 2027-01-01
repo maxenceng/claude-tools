@@ -85,7 +85,7 @@ Then generate as many projects as you like, from anywhere:
 
 ```bash
 new-ddd-project com.acme billing
-cd billing && git init
+cd billing && git init -b main && git add -A && git commit -m "Generated project"
 ```
 
 The package defaults to `<groupId>.<artifactId>` with hyphens removed, since a hyphen is
@@ -313,19 +313,28 @@ other order means only the diff does.
 ### Record a limit you chose to live with
 
 A guard covering one column of two, a one-second window left open, a query proved only
-where Docker runs. Mark it where you made it:
+where Docker runs. Write it in the ticket's *Notes*, or in the
+*Consequences* of the ADR that decided it:
 
-```java
-// deferred: the condition names the hashed password only, so a write that moves the floor
-// alone is unguarded — name the floor too once "log out everywhere" exists
-```
+> The condition names the hashed password only, so a write that moves the floor alone is unguarded. Name
+> the floor too once "log out everywhere" exists.
 
-Ceiling first, then the trigger. A marker with no trigger is the kind that rots, because
-nothing will ever say it is time. `/project-retro debt` sweeps these together with ADR *Consequences* and
-ticket *Notes* into one ledger, and tags the ones with no trigger — those are the rows
+Ceiling first, then the trigger. One with no trigger is the kind that rots, because
+nothing will ever say it is time. `/project-retro debt` sweeps both into one ledger, and tags the ones with no trigger — those are the rows
 worth reading twice.
 
 A limit nobody decided on is not debt, it is an oversight. Raise it as one.
+
+### Allow comments in one project
+
+The plugin refuses an edit that adds a comment, in every project. To turn that off in one, commit an
+empty file there:
+
+```bash
+touch .claude/allow-comments
+```
+
+`make comment-check` stays on. Remove it from `ci` in the `Makefile` too if the project wants comments.
 
 ### Handle duplication
 
@@ -406,7 +415,7 @@ the fix, and this toolkit does not do it for you.
 frontend toolchain at the versions it was written against, with no Dependabot or Renovate
 configuration. A project generated a year from now starts a year behind.
 
-**Verify before pushing.** `make verify` runs the first three checks below, and `make test` only
+**Verify before pushing.** `make verify` runs the first three checks below and the comment check, and `make test` only
 the test suites. `./scripts/verify-plugin.sh` checks every plugin's manifests
 and frontmatter; `claude plugin validate .` is a second, independently maintained gate on
 the marketplace manifest; `./scripts/check-plugin-version-bump.sh <base-ref>` fails when a

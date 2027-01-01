@@ -7,7 +7,7 @@ flagged line is a sample.
 ## `instanceof`, not a cast
 
 ```java
-// no — the javadoc explains why this cannot fail, and a ClassCastException says nothing if it does
+// no — a ClassCastException says nothing if it fails
 VideoGame stored = (VideoGame) contents.findById(game.contentId());
 
 // yes

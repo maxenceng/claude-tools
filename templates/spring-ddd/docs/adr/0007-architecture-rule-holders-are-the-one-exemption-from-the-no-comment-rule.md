@@ -4,7 +4,7 @@ Date: 2026-08-21
 
 ## Status
 
-Accepted. Refines [2. Enforce architecture with executable rules](0002-enforce-architecture-with-executable-rules.md).
+Superseded by ADR 0022. Refined [2. Enforce architecture with executable rules](0002-enforce-architecture-with-executable-rules.md).
 
 ## Context
 

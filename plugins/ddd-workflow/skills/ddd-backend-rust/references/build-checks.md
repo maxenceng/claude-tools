@@ -60,10 +60,10 @@ that awaits the call inside `tokio::time::timeout`, on a command set to `kill_on
 carries the `#[expect]` below.
 
 Clippy runs twice, because its `allow-*-in-tests` settings miss a helper function in `tests/`, and
-`disallowed_methods` has none:
+`disallowed_methods` has none. `TEST_ALLOWS` is what a test may do and shipped code may not; an example is
+shipped code, as people copy it:
 
 ```make
-# What a test may do and shipped code may not. An example is shipped code: people copy it.
 TEST_ALLOWS := -A clippy::unwrap_used -A clippy::expect_used -A clippy::panic -A clippy::disallowed_methods
 
 lint: ## Fail on a format diff or a clippy warning
@@ -74,7 +74,8 @@ lint: ## Fail on a format diff or a clippy warning
 
 - Leave out `--lib` when no crate has a library: Cargo refuses it.
 - `capped.rs`, beside this file, is the bounded call `clippy.toml` names. Copy it into the crate that
-  runs programs.
+  runs programs. It answers `TimedOut` too when a program it started keeps the output open after it ended. A
+  command that ends just inside the limit still gets a moment (`DRAIN_GRACE`) to have its output read.
 - A call that cannot wait long, such as a `wait` on a child already killed, carries
   `#[expect(clippy::disallowed_methods, reason = "...")]`. Unlike an `allow`, it fails once the call
   is gone.
@@ -91,3 +92,7 @@ Have `rust_files` skip a folder of vendored crates.
 It follows `mod` lines from the crate roots Cargo finds by itself. A `[[bin]]` with its own `path`, or a
 file that only an `include!` names, is reported as not built. A crate missing from the workspace's `members` is not reported. List in `LOADED_WITHOUT_MOD` a folder whose
 files a macro loads, or that holds fuzz targets or compile-fail cases (`tests/ui`).
+
+A `mod` line inside a `cfg_attr` path, or for another platform, may name a file that is not there, and that is
+not reported. The `mockall` check reads `Cargo.lock`, which also lists renamed, dev, build and
+target-specific dependencies; build with `--locked` so the file is current.

@@ -109,7 +109,7 @@ for.
 
 Read the assertion you are calling before relying on it. `Assert.field("seats", seats)
 .positive()` accepts zero; `.strictlyPositive()` is the one that does not. A value object
-whose javadoc and whose assertion disagree is worse than one with no javadoc.
+whose name promises a bound its assertion does not hold misleads every caller.
 
 `AssertTest` pins that boundary for every numeric type. If you need a bound the asserters
 do not express, add it there with a test rather than open-coding the check in a value

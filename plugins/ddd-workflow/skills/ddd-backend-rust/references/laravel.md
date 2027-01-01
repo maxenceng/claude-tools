@@ -149,8 +149,8 @@ the same use case drift apart.
 `<Aggregate>Row` is a `#[model(table = "...")]` struct.
 
 - **Queries use typed columns** (`CourseRow::query().filter(CourseRow::seats.gt(0))`).
-  `db::raw!`/`db::query!` is for what the builder cannot express, and the reason goes in
-  a comment.
+  `db::raw!`/`db::query!` is for what the builder cannot express, and the name of the
+  function that holds it says what that is.
 - **No lazy loading exists.** A relation the mapping needs is eager-loaded with `.with(…)`.
   Without it the field is empty, not a query.
 - **A transaction** is `db::transaction(async |tx| { … })`.

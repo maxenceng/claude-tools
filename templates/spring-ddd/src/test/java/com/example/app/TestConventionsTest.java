@@ -11,28 +11,9 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/**
- * Conventions about the tests themselves, so they are enforced rather than remembered.
- *
- * <p>Separate from {@code ArchitectureTest} because that one imports with
- * {@code DoNotIncludeTests} and therefore cannot see any of this.
- */
 @AnalyzeClasses(packages = "com.example.app")
 class TestConventionsTest {
 
-	/**
-	 * A private method in a unit test is a fixture only that class can reach. The second test
-	 * needing the same value retypes it with a different literal, and the two boundaries
-	 * drift apart without anything failing. Move it to the {@code <Type>Fixture} beside the
-	 * type and name it for the state it represents.
-	 *
-	 * <p>Two kinds of class are out of scope. A test that boots a Spring context builds a
-	 * call to a running application rather than a domain value, and a fixture is the wrong
-	 * home for it; those are recognised by their annotation rather than by importing the
-	 * slices, so this rule needs no test dependency a project has not added yet. ArchUnit
-	 * rule holders are exempt too — their private methods are conditions, not fixtures.
-	 * Synthetic methods are excluded because every lambda in a test compiles to one.
-	 */
 	@ArchTest
 	static final ArchRule unit_tests_hold_only_tests = noMethods()
 			.that()
@@ -43,7 +24,10 @@ class TestConventionsTest {
 			.and(not(modifier(JavaModifier.SYNTHETIC)))
 			.should()
 			.bePrivate()
-			.because("a helper only one unit test can reach is a fixture in the wrong place");
+			.because("a helper only one unit test can reach is a fixture in the wrong place: the second test needing "
+					+ "the value retypes it, and the two drift apart. Move it to the <Type>Fixture beside the type. "
+					+ "A test that boots Spring builds calls rather than domain values, and a rule holder's private "
+					+ "methods are conditions, so both are out of scope, as is the synthetic method of each lambda");
 
 	private static DescribedPredicate<JavaClass> bootASpringContextOrHoldArchitectureRules() {
 		return DescribedPredicate.describe(

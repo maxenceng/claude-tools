@@ -114,7 +114,8 @@ are interpolated, and the server's `detail` is shown as sent.
   A named helper sits at module level.
 - A set of values with a meaning is an enum. A token prop stays a literal union.
 - Name a condition instead of writing it inline, and use `unknown` with narrowing, not `any`.
-- No comment inside JSX: the explanation goes in the component's TSDoc.
+- Write no comment, TSDoc included:
+  `${CLAUDE_PLUGIN_ROOT}/skills/ddd-backend/references/comments.md`.
 - Fix the code, not the lint rule. A disable is the last resort and states its reason after `--`.
 
 ## Tests
