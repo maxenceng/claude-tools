@@ -26,7 +26,8 @@ It is enforced twice, by one script, `plugins/ddd-workflow/scripts/check-comment
 The script reads tokens. A text search over emukeep gave 189 wrong hits, all in strings. For Python it uses
 the interpreter's own tokenizer. Every other language has a small scanner, as a parser would be a dependency.
 
-Python docstrings are comments, as Javadoc and TSDoc are. Left out, they would be where comments go next.
+Python docstrings are comments, as Javadoc and TSDoc are, and so is any string that is a statement by itself.
+Left out, they would be where comments go next.
 
 The template holds a copy, because CI has no plugin installed. A test compares the two.
 
@@ -39,7 +40,10 @@ Files nobody has touched keep their comments.
 - A comment inside a heredoc, a YAML block scalar or a `<script>` element is not reported. Worth closing if
   comments start to move there.
 - The hook does not see what a shell command writes. The check does, later.
+- The hook judges a file marked `linguist-generated`, and the check leaves it out.
 - The hook lets through a Python file it cannot parse, and the check fails on one.
+- In YAML, an unquoted value that wraps onto a line starting with an unclosed quote is misread, and a later `#` in
+  a string can be reported. Quote the value.
 - A directive that is not on the list is refused even when a tool reads it: `/// <reference>` in TypeScript,
   `# syntax=` in a Dockerfile, a `# /// script` block in Python, `--changeset` in Liquibase SQL. Worth adding one
   to the list when a project needs it and has no other way to say it.

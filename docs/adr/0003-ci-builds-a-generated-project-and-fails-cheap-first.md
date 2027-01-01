@@ -39,6 +39,7 @@ to compare with.
 `refine` shipped while the hint did not name it. It fails on a skill or agent name the plugin does not define,
 as an agent that cannot find one carries on without it. A name with a `plugin:` prefix is another plugin's, and
 accepted. Skills installed with `npx skills` have no prefix, so each is listed with its install line.
+It also runs the tests in `tests/`, so that CI's plugin job and a local run are the same command.
 
 ## Consequences
 

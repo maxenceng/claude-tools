@@ -43,6 +43,8 @@ FOUND = {
     "a.py": [
         ("x = 1  # why\n", [1]),
         ('"""Module."""\n\n\ndef f():\n    """Function."""\n    return "# text"\n', [1, 4 + 1]),
+        ('A = 1\n"""what A is"""\n', [2]),
+        ('def f():\n    x = 1\n    """not first"""\n', [3]),
         ('class A:\n    """Two\n    lines."""\n', [2]),
     ],
     "a.sh": [
@@ -53,6 +55,14 @@ FOUND = {
         ("echo \"$(echo 'it' \"#\")\" # why\n", [1]),
         ("echo $((1 << 2)) # why\n", [1]),
         ("let x=1<<2\n# why\n", [2]),
+        ("[[ $a =~ (#b) ]] && (# why\n  c\n)\n", [1]),
+        ("echo a \\\n# why\n", [2]),
+    ],
+    ".common.zshrc": [("# why\nalias a=b\n", [1])],
+    ".bashrc": [("# why\n", [1])],
+    ".profile": [("# why\n", [1])],
+    "a.zsh": [
+        ("a=(#b) # why\n", [1]),
     ],
     "Makefile": [
         ("# why\nA := b # why\n", [1, 2]),
@@ -67,6 +77,7 @@ FOUND = {
         ("FROM a\nRUN b \\\n  # why\n  && c\n", [3]),
         ("RUN a # why\n", [1]),
         ("RUN <<EOF\n# text\nEOF\n# why\n", [4]),
+        ("FROM a\n\n# hadolint ignore=DL3008 the base pins it\nRUN b # why\n", [4]),
     ],
     "a.yml": [
         ("# why\na: b # why\n", [1, 2]),
@@ -83,7 +94,7 @@ FOUND = {
         ("/* a /* b */ c */ select '--'; -- why\n", [1, 1]),
     ],
     "a.properties": [("# why\n! why\na=b\n", [1, 2]), ("# why \\\n# why\n", [1, 2])],
-    "a.xml": [("<a>\n  <!-- why\n  more -->\n</a>\n", [2])],
+    "a.xml": [("<a>\n  <!-- why\n  more -->\n</a>\n", [2]), ("<style name='a'>\n<!-- why --></style>\n", [2])],
     "a.html": [("<p>a</p><!-- why -->\n", [1])],
 }
 
@@ -93,19 +104,25 @@ LOOK_ALIKES = {
              "#![allow(dead_code, reason = \"why\")]\n", 'let a = "one \\\n  // two";\n'],
     "a.ts": ["const a = 'http://b', c = /\\/\\/.*$/, d = /[/*]/g, e = `// ${f} /* `\n", "return /\\/* x/.test(a)\n"],
     "a.tsx": ["const v = <p>http://a /* b */ it's {c}</p>\n", "const v = <><a href='//b' /> // text</>\n"],
-    "a.css": ["a { background: url(//b/c); content: '/* d */'; }\n"],
+    "a.css": ["a { background: url(//b/c); content: '/* d */'; }\n", "a { background: url(/b/*.png); }\n"],
     "a.scss": ["a { background: url(//b/c); content: '// d'; }\n"],
-    "a.py": ["a = '# b'\nc = f'{d} # e'\nf = '''\n# g\n'''\n", 'def f():\n    x = 1\n    """not first"""\n'],
+    "a.py": ["a = '# b'\nc = f'{d} # e'\nf = '''\n# g\n'''\n"],
     "a.sh": ["#!/usr/bin/env bash\necho $# ${#a} ${b#c} ${d##*/} e#f '# g' \"# h\" \\# $'# \\' i'\n",
-             "cat <<'EOF'\n# a\nEOF\ncat <<-B\n\t# c\n\tB\n", "echo $((16#ff)) \"${a:-# b}\"\n"],
-    "Makefile": ["help: ## Show targets\nci: a b ## Run all\nA := \\# $(shell echo '#')\n\techo $$# '# a'\n"],
-    "Dockerfile": ["FROM a\nLABEL b=\"# c\" d=e#f\nRUN echo '# g'\nCOPY <<EOF /h\n# i\nEOF\n"],
+             "cat <<'EOF'\n# a\nEOF\ncat <<-B\n\t# c\n\tB\n", "echo $((16#ff)) \"${a:-# b}\"\n",
+             "[[ \"$a\" =~ ^[[:space:]]*(#.*)?$ ]] && b\n", "[[ $a =~ ^(;|#) ]]\n", "[[ $a == @(b|#*) ]]\n",
+             "echo \"$(basename case)\" \"a # b\"\n"],
+    "Makefile": ["help: ## Show targets\nci: a b ## Run all\nA := \\# $(shell echo '#')\n\techo $$# '# a'\n",
+                 "a:\n\techo \"$$(grep -v \"b # c\" d)\"\n"],
+    "Dockerfile": ["FROM a\nLABEL b=\"# c\" d=e#f\nRUN echo '# g'\nCOPY <<EOF /h\n# i\nEOF\n",
+                   "FROM a\n\n# hadolint ignore=DL3008 the base pins it\nRUN <<EOF\n# text\nEOF\n"],
     "a.yml": ["a: b#c\nd: 'e # f'\ng: \"h # i\"\nj: |\n  # k\n\n  # l\nm: >-\n  # n\n", "a: http://b/#c\n"],
     "a.toml": ["a = 'b # c'\nd = \"e # \\\" f\"\ng = '''\n# h\n'''\n"],
     "a.sql": ["select '-- a', \"/* b */\", 'it''s -- c', d - -1;\n", "do $x$ -- a\n$x$; select $$ -- b $$, e'\\'-- c';\n"],
     "a.properties": ["a=b # c\nd=e\\\n  #f\n"],
     "a.xml": ["<a><![CDATA[<!-- b -->]]> # c // d</a>\n"],
     "a.html": ["<script>const a = '<!-- b -->'</script>\n"],
+    "Dockerfile.dockerignore": ["# a\n"],
+    "foo.profile": ["# a\n"],
     "a.json": ['{"a": "// b"}\n'],
     "a.md": ["# Title\n<!-- a -->\n"],
 }
@@ -121,6 +138,11 @@ READ_BY_A_TOOL = {
     "A.java": ["int a; // NOPMD the framework reads it\n"],
     "a.yml": ["# yamllint disable-line rule:line-length the key is one word\na: b\n"],
     "Dockerfile": ["# hadolint ignore=DL3008 the base image pins it\nRUN a\n"],
+}
+
+WITHOUT_A_REASON_BEHIND_ANOTHER_DIRECTIVE = {
+    "a.sh": ["# shellcheck source=/dev/null disable=SC1091\n", "# shellcheck disable=SC1091 enable=all\n"],
+    "a.py": ["a = b  # type: ignore[c]  # noqa: E501\n", "import a  # noqa: F401 # type: ignore\n"],
 }
 
 WITHOUT_A_REASON = {
@@ -158,6 +180,12 @@ class Detection(unittest.TestCase):
         for path, text in WITHOUT_A_REASON.items():
             with self.subTest(path=path):
                 self.assertEqual([detector.NO_REASON], [c.problem for c in detector.comments_in(path, text)])
+
+    def test_a_second_directive_is_no_reason(self):
+        for path, cases in WITHOUT_A_REASON_BEHIND_ANOTHER_DIRECTIVE.items():
+            for text in cases:
+                with self.subTest(path=path, text=text):
+                    self.assertEqual([detector.NO_REASON], [c.problem for c in detector.comments_in(path, text)])
 
     def test_a_directive_look_alike_is_a_comment(self):
         for path, text in (("a.ts", "// eslint-disabled for now -- later\n"), ("a.sh", "# shellcheck is happy\n")):

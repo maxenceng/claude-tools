@@ -28,12 +28,11 @@ to one token or one primitive.
 
 ## Tokens
 
+`tokens.css` holds every colour, space, radius, border, focus ring and type value the UI uses. Primitives
+read these; nothing else names a raw value.
+
 ```css
 /* src/design-system/tokens.css */
-/*
- * The design tokens: every colour, space, radius, border, focus ring and type value the UI uses.
- * Primitives read these; nothing else names a raw value.
- */
 :root {
   color-scheme: light dark;
 

@@ -2,7 +2,7 @@
 
 This is the one statement of the rule, for every language. Source code, scripts, Makefiles,
 Dockerfiles, YAML, TOML, SQL, XML and properties files carry no comment. Documentation comments count:
-`///`, `//!`, Javadoc, TSDoc, Python docstrings.
+`///`, `//!`, Javadoc, TSDoc, Python docstrings and any other string that stands alone as a statement.
 
 A comment is a second description that nothing keeps in step. No compiler checks it and no test fails
 when it goes stale. `Seats` was documented as rejecting zero while its assertion accepted zero, and the
@@ -55,4 +55,5 @@ against the handler that produces them.
   `scripts/` and runs it in `make ci`, as CI has no plugin installed; its checkout needs the full history.
 - Neither sees a comment inside a heredoc, a YAML block scalar or a `<script>` element. The rule holds
   there too. The hook does not see what a shell command writes; the check does.
-- Files marked `linguist-generated` in `.gitattributes` are left out of the check.
+- Files marked `linguist-generated` in `.gitattributes` are left out of the check, not of
+  the hook: change what generates them.

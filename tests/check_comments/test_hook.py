@@ -51,6 +51,10 @@ class TheHook(unittest.TestCase):
             self.assertNotIn("permissionDecision", answer)
             self.assertIn("clear the whole file", answer["additionalContext"])
 
+    def test_allows_a_change_on_the_line_of_an_old_docstring(self):
+        write(self.root, "a.py", 'def f(): """é doc"""\n')
+        self.assertNotIn("permissionDecision", self.edit("a.py", "def f", "def g"))
+
     def test_says_nothing_once_the_last_comment_is_gone(self):
         write(self.root, "a.sh", "# one\r\necho a\r\n")
         self.assertIsNone(self.edit("a.sh", "# one\necho a\n", "echo a\n"))

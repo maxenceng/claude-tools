@@ -4,7 +4,8 @@ Date: 2026-10-04
 
 ## Status
 
-Accepted
+Accepted. Amended by [ADR 22](0022-code-and-config-carry-no-comments.md): the `no-jsx-comments` rule is now
+`no-empty-jsx-expression`, and the comment check finds the comments.
 
 ## Context
 

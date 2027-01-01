@@ -18,7 +18,7 @@ ADR 0007 exempted the rule holders because an `ArchRule` field has no name that 
 ## Decision
 
 Source code, scripts, Makefiles, Dockerfiles, YAML, TOML, SQL, XML and properties files carry no comment.
-Documentation comments and Python docstrings are comments. There is no exemption for a folder or a kind of
+Documentation comments, Python docstrings and strings that stand alone as a statement are comments. There is no exemption for a folder or a kind of
 file.
 
 Only what a tool reads stays, from one list: a shebang, a `shellcheck` directive, a lint exception with its
@@ -50,7 +50,9 @@ reported.
 A directive that is not on the list, such as `/// <reference>` in TypeScript or a `--changeset` line of a
 Liquibase SQL file, is refused. Use what the tool offers instead: `compilerOptions.types`, or a YAML changelog.
 
-These reasons stood only in comments, and are kept here:
+An empty diff passes, so a push straight to `main` checks nothing. A pull request does.
+
+## Reasons that stood only in comments
 
 - **`Makefile`**: it is the one set of commands for people, hooks, CI and agents. `verify` runs what CI runs, in
   that order; a step added to one alone makes "it passed locally" meaningless. A `JAVA_HOME` that is already
@@ -59,6 +61,8 @@ These reasons stood only in comments, and are kept here:
   the list of checks, so a new one needs no second edit. `make no-skipped-tests` is there because a
   Testcontainers test skips, not fails, without Docker. `make openapi-check` is there because the frontend would
   otherwise typecheck against an API that no longer exists.
+- **`TestConventionsTest`**: it knows a Spring test by its annotation's name, not by importing the slices, so the rule
+  needs no test dependency a project has not added.
 - **`eslint.config.js`**: Vercel's style guide is archived and needs `.eslintrc`, so its rules are rebuilt on
   maintained plugins. Every rule is an `error`, since nobody follows a warning. The design system may use unions,
   for its token axes (`tone`, `gap`). `main.tsx` may import stylesheets, as it loads the global ones. Tests may hold

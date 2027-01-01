@@ -688,7 +688,6 @@ def write_sections(number, expected_at, replacements):
 
 REFERENCE = re.compile(r"\b(refs|close[sd]?|fix(e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)(?!\d)", re.IGNORECASE)
 ATTRIBUTION = "\U0001F916"
-"""The closing lines at the end: the closing keywords, then any attribution line the harness signs a body with."""
 TRAILING_REFERENCES = re.compile(r"(?:\s*^[ \t]*%s[ \t]*$)+(?:\s*^[ \t]*%s[^\n]*$)*\s*\Z" % (REFERENCE.pattern, ATTRIBUTION),
                                  re.IGNORECASE | re.MULTILINE)
 REFERENCE_LINE = re.compile(r"^[ \t]*%s[ \t]*$" % REFERENCE.pattern, re.IGNORECASE)

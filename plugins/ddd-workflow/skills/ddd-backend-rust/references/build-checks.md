@@ -76,6 +76,8 @@ lint: ## Fail on a format diff or a clippy warning
 - `capped.rs`, beside this file, is the bounded call `clippy.toml` names. Copy it into the crate that
   runs programs. It answers `TimedOut` too when a program it started keeps the output open after it ended. A
   command that ends just inside the limit still gets a moment (`DRAIN_GRACE`) to have its output read.
+  Each reader thread is left to end by itself when the last holder of the pipe does. By then nobody may be
+  listening, so the result of its `send` is ignored.
 - A call that cannot wait long, such as a `wait` on a child already killed, carries
   `#[expect(clippy::disallowed_methods, reason = "...")]`. Unlike an `allow`, it fails once the call
   is gone.
@@ -95,4 +97,6 @@ files a macro loads, or that holds fuzz targets or compile-fail cases (`tests/ui
 
 A `mod` line inside a `cfg_attr` path, or for another platform, may name a file that is not there, and that is
 not reported. The `mockall` check reads `Cargo.lock`, which also lists renamed, dev, build and
-target-specific dependencies; build with `--locked` so the file is current.
+target-specific dependencies; build with `--locked` so the file is current. The last package
+is cut at the next table, such as `[[patch.unused]]`. The root is canonicalised, so that a file is spelled the
+same whether it is listed or named by a `#[path]`.

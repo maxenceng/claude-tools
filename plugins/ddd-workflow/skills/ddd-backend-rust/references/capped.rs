@@ -82,6 +82,17 @@ mod tests {
     }
 
     #[test]
+    fn a_command_that_prints_more_than_a_pipe_holds_is_read_while_it_runs() {
+        let out = output(
+            Command::new("sh").args(["-c", "head -c 1000000 /dev/zero"]),
+            Duration::from_secs(10),
+        )
+        .expect("ran");
+
+        assert_eq!(out.stdout.len(), 1_000_000);
+    }
+
+    #[test]
     fn a_command_that_hangs_is_killed_at_the_limit() {
         let began = Instant::now();
 

@@ -57,11 +57,11 @@ against, and the drift surfaces as a field that is `undefined` at runtime rather
 a compile error.
 
 Because it is committed, the capture has to be **stable and portable**, and springdoc's
-defaults are neither. Two settings earn their place:
+defaults are neither. Two settings earn their place. Sorted keys, or an unrelated edit reorders the
+file and buries the real diff:
 
 ```properties
-springdoc.writer-with-order-by-keys=true   # sort keys, or an unrelated edit reorders
-                                           # the file and buries the real diff
+springdoc.writer-with-order-by-keys=true
 ```
 
 and a relative server URL, set on the `OpenAPI` bean:

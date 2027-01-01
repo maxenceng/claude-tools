@@ -17,11 +17,11 @@ The mirror buys three things:
   the domain deliberately keeps apart, and the coupling would surface the first time one
   context's API changes.
 
-So `architecture.test.ts` enforces it:
+So `architecture.test.ts` enforces it, for every folder that is not shared:
 
 ```ts
 // src/architecture.test.ts
-const sharedFolders = new Set(['api', 'design-system', 'i18n', 'test']) // not bounded contexts
+const sharedFolders = new Set(['api', 'design-system', 'i18n', 'test'])
 ...
   it('scans source files, so the rules below cannot pass on an empty list', () => {
 ...

@@ -91,20 +91,19 @@ after the raw value.
 
 ## Assertions
 
-AssertJ only. Three forms cover nearly everything:
+AssertJ only. Three forms cover nearly everything, in this order: a value comparison, recursive so that
+nested value objects compare by content; a failure, by `isExactlyInstanceOf`, with the message only where it
+tells cases apart; and a construction that succeeds, as a method reference:
 
 ```java
-// Value comparison — recursive, so nested value objects compare by content
 assertThat(courses.findById(courseId()))
         .usingRecursiveComparison()
         .isEqualTo(course());
 
-// Failure — isExactlyInstanceOf; the message only where it tells cases apart
 assertThatThrownBy(() -> courseBuilder().seats(null).build())
         .isExactlyInstanceOf(MissingMandatoryValueException.class)
         .hasMessageContaining("seats");
 
-// Construction succeeds — a method reference reads best
 assertThatCode(CourseFixture::course).doesNotThrowAnyException();
 ```
 

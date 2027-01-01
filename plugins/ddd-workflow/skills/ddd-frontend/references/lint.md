@@ -136,7 +136,7 @@ RuleTester test beside it that vitest runs with the rest of the suite.
 **`local/no-empty-jsx-expression`** reports the `{}` that is left once a comment is deleted from JSX. A
 directive inside the braces is not empty: `{/* eslint-disable-next-line rule -- why */}` is the escape
 hatch, and `require-description` makes it explain itself. Comments are not this rule's job:
-`make comment-check` finds them in every file.
+`make comment-check` finds them in every changed file.
 
 **`local/no-literal-copy`** finds string literals where copy goes, through the forms copy
 hides in:

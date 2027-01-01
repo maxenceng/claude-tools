@@ -37,8 +37,9 @@ LANGUAGES_BY_SUFFIX = {
     ".toml": "toml",
     ".sql": "sql",
     ".properties": "properties",
-    ".xml": "markup", ".html": "markup",
+    ".xml": "xml", ".html": "html",
 }
+SHELL_STARTUP_FILE = re.compile(r"\.(?:profile|(?:.+\.)?(?:bashrc|bash_(?:profile|login|logout|aliases)|z(?:shrc|shenv|profile|login|logout)))")
 INTERPRETER = re.compile(r"#!.*?\b(python|node|bash|zsh|sh)[\d.]*(?:\s|$)")
 LANGUAGE_BY_INTERPRETER = {"python": "python", "node": "jsx", "bash": "shell", "zsh": "shell", "sh": "shell"}
 
@@ -47,7 +48,9 @@ def language_of(path, first_line):
     name = os.path.basename(path)
     if re.fullmatch(r"(?:GNU)?[Mm]akefile", name):
         return "make"
-    if re.fullmatch(r"(?:.+\.)?(?:Dockerfile|Containerfile)(?:\..+)?", name):
+    if SHELL_STARTUP_FILE.fullmatch(name):
+        return "shell"
+    if re.fullmatch(r"(?:.+\.)?(?:Dockerfile|Containerfile)(?:\..+)?(?<!\.dockerignore)", name):
         return "dockerfile"
     suffix = os.path.splitext(name)[1]
     if suffix in LANGUAGES_BY_SUFFIX:
@@ -61,7 +64,7 @@ LINT_EXCEPTIONS = {
     "css": r"stylelint-(?:disable|enable)(?:-next-line|-line)?\b.*?\s--\s",
     "python": r"(?:noqa\b(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?|type:\s*ignore\b(?:\[[^\]]*\])?"
               r"|pylint:\s*disable=[\w,-]+|pragma:\s*no (?:cover|branch)\b)",
-    "shell": r"shellcheck\s+disable=[\w,-]+",
+    "shell": r"shellcheck(?:\s+(?:disable|source|source-path|shell|enable|external-sources)=(?:\"[^\"]*\"|\S+))+",
     "java": r"NOPMD\b",
     "yaml": r"(?:yamllint\s+disable(?:-line)?(?:\s+rule:[\w-]+)*|zizmor:\s*ignore\[[^\]]*\])",
     "dockerfile": r"hadolint\s+(?:global\s+)?ignore=[\w,]+",
@@ -74,21 +77,20 @@ LINT_START = {
 }
 LINT_START["typescript"] = LINT_START["jsx"]
 LINT_START["scss"] = LINT_START["css"]
-SHELLCHECK_SETTING = re.compile(r"#\s*shellcheck\s+(?:source|source-path|shell|enable|external-sources)=\S+")
 MAKE_HELP = re.compile(r"[^\s#:=][^#=:]*::?(?!=)[^#]*")
 
 
 def problem_of(language, text):
     body = re.sub(r"^(?://+|/\*+|#+|--)\s*|\s*\*/$", "", text)
-    if language == "shell" and SHELLCHECK_SETTING.match(text):
-        return None
     if language not in LINT_EXCEPTIONS:
         return COMMENT
     start = re.match(LINT_START.get(language, LINT_EXCEPTIONS[language]), body, re.S)
     if not start:
         return COMMENT
     exception = re.match(LINT_EXCEPTIONS[language], body, re.S)
-    explained = exception and re.search(r"[^\W\d_]{2}", body[exception.end():])
+    if language == "shell" and not re.search(r"\sdisable=", exception.group()):
+        return None
+    explained = exception and re.search(r"[^\W\d_]{2}", re.sub(LINT_EXCEPTIONS[language], "", body[exception.end():]))
     return None if explained else NO_REASON
 
 
@@ -108,15 +110,15 @@ PATTERNS = {
         [r'(?<![A-Za-z0-9_])(?:b|c)?r(?P<hashes>#*)".*?(?:"(?P=hashes)|\Z)', r'"(?:\\.|[^"\\])*"',
          r"'(?:\\(?:x[0-9a-fA-F]{2}|u\{[^}]*\}|.)|[^\\'\n])'"],
         [LINE, r"/\*"]),
-    "css": pattern([DOUBLE, SINGLE], [BLOCK]),
+    "css": pattern([DOUBLE, SINGLE, r"url\([^)\"']*\)"], [BLOCK]),
     "scss": pattern([DOUBLE, SINGLE, r"url\([^)\"']*\)"], [LINE, BLOCK]),
     "toml": pattern([r'"""(?:\\.|[^\\])*?(?:"""+|\Z)', r"'''.*?(?:'''+|\Z)", DOUBLE, r"'[^'\n]*'"], [r"#[^\n]*"]),
     "sql": pattern(
         [r"(?<![A-Za-z0-9_])[eE]'(?:\\.|''|[^'\\])*'", r"'(?:''|[^'])*'", r'"(?:""|[^"])*"', r"`[^`]*`",
          r"(?<![A-Za-z0-9_$])(?P<tag>\$(?:[A-Za-z_]\w*)?\$).*?(?:(?P=tag)|\Z)"],
         [r"--[^\n]*", r"/\*"]),
-    "markup": pattern([r"<!\[CDATA\[.*?(?:\]\]>|\Z)", r"<(?P<raw>script|style)\b.*?(?:</(?P=raw)>|\Z)"],
-                      [r"<!--.*?(?:-->|\Z)"]),
+    "xml": pattern([r"<!\[CDATA\[.*?(?:\]\]>|\Z)"], [r"<!--.*?(?:-->|\Z)"]),
+    "html": pattern([r"<(?P<raw>script|style)\b.*?(?:</(?P=raw)>|\Z)"], [r"<!--.*?(?:-->|\Z)"]),
 }
 
 
@@ -307,6 +309,7 @@ class EcmaScript:
 
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;&|<>()'\"]+))")
 SHELL_WORD = re.compile(r"[A-Za-z_][\w-]*")
+COMMAND_START = re.compile(r"(?:\A|[;&|({`\n!]|\b(?:then|do|else|elif|if|while|until|time))[ \t]*\Z")
 
 
 def heredoc_end(text, position, dashed, delimiter):
@@ -339,9 +342,12 @@ class Shell:
             if char == "\n":
                 position, word_start = self.after_newline(position + 1), True
                 continue
+            if text.startswith("\\\n", position):
+                position += 2
+                continue
             if char == closer and (closer != ")" or (depth == 0 and cases == 0)):
                 return position
-            if char == "#" and word_start and not self.is_glob_flag(position):
+            if char == "#" and word_start and not self.is_pattern(position):
                 end = text.find("\n", position)
                 end = len(text) if end == -1 else end
                 self.found.append((position, end))
@@ -349,7 +355,8 @@ class Shell:
                 continue
             word = SHELL_WORD.match(text, position) if word_start else None
             if word:
-                cases += {"case": 1, "esac": -1}.get(word.group(), 0) if closer == ")" else 0
+                if closer == ")":
+                    cases += self.case_change(word.group(), position, cases)
                 position, word_start = word.end(), False
             elif word_start and text.startswith("((", position):
                 position, word_start = self.arithmetic(position + 2), False
@@ -366,8 +373,16 @@ class Shell:
                 position, word_start = self.piece(position, False), False
         return position
 
-    def is_glob_flag(self, position):
-        return self.text[position - 1:position] == "(" and re.match(r"#[a-zA-Z]", self.text[position:position + 2])
+    def case_change(self, word, position, open_cases):
+        if word == "case" and COMMAND_START.search(self.text[max(0, position - 40):position]):
+            return 1
+        return -1 if word == "esac" and open_cases else 0
+
+    def is_pattern(self, position):
+        before = self.text[self.text.rfind("\n", 0, position) + 1:position]
+        in_test = before.rfind("[[ ") > before.rfind(" ]]")
+        glob_flag = before.endswith("(") and re.match(r"#[a-zA-Z]", self.text[position:position + 2])
+        return glob_flag or in_test and before.endswith(("(", "|"))
 
     def piece(self, position, quoted):
         text, char = self.text, self.text[position]
@@ -428,7 +443,7 @@ def scan_make(text):
     for start, line in logical_lines(text):
         if line.startswith("\t"):
             lead = re.match(r"[\t @+-]*", line).end()
-            for begin, end in Shell(line[lead:]).scan():
+            for begin, end in Shell(line[lead:].replace("$$", " $")).scan():
                 yield start + lead + begin, start + lead + end
             continue
         depth, position = 0, 0
@@ -473,8 +488,8 @@ def scan_dockerfile(text):
             if kept[-1].strip() and not kept[-1].rstrip().endswith("\\"):
                 break
         instruction = "".join(kept)
-        runs = re.match(r"\s*(?:ONBUILD\s+)?RUN\b", instruction, re.I)
-        copies = re.match(r"\s*(?:ONBUILD\s+)?(?:COPY|ADD)\b", instruction, re.I)
+        runs = re.match(r"[\s\\]*(?:ONBUILD\s+)?RUN\b", instruction, re.I)
+        copies = re.match(r"[\s\\]*(?:ONBUILD\s+)?(?:COPY|ADD)\b", instruction, re.I)
         if runs or copies:
             for heredoc in HEREDOC.finditer(instruction):
                 body = offsets[index] if index < len(lines) else len(text)
@@ -579,10 +594,15 @@ def scan_python(text):
     except (tokenize.TokenError, SyntaxError, ValueError) as error:
         raise Unreadable("it is not Python this interpreter can read: %s" % error)
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            if ast.get_docstring(node, clean=False) is not None:
-                docstring = node.body[0]
-                yield line_offsets[docstring.lineno - 1], line_offsets[docstring.end_lineno]
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            yield (offset_in(text, line_offsets[node.lineno - 1], node.col_offset),
+                   offset_in(text, line_offsets[node.end_lineno - 1], node.end_col_offset))
+
+
+def offset_in(text, line_start, utf8_column):
+    end = text.find("\n", line_start)
+    line = text[line_start:end if end != -1 else len(text)]
+    return line_start + len(line.encode()[:utf8_column].decode())
 
 
 SCANNERS = {name: by_pattern(name) for name in PATTERNS}
