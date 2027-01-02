@@ -62,6 +62,12 @@ as standalone, and the next person plans against a boundary that no longer exist
 never checks is a modelling finding, not a documentation nit — it is how a model comes
 to be trusted for something it does not do. Say which path can violate it.
 
+**Documents that say more than the code does.** Check each sentence of a new or changed ADR or
+doc against the code, not against the ticket, a comment or the pull request it was written
+from. Look hardest at a range, an "always", an "only" and a behaviour pinned on one component:
+the others may share it. Quote the sentence and give the `path:line` that contradicts it, or
+say that no code does what it describes. A sentence that only gives a reason is not a finding.
+
 **A check that decides for itself.** A health check, a dry run or a pre-flight predicts what
 another command will do. When it re-derives the rule instead of asking the function that
 command uses, the two drift, and the check refuses what the command handles or passes what it
